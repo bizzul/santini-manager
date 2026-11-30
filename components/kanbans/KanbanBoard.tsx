@@ -28,7 +28,15 @@ const EditTaskKanban = dynamic(() => import("./editKanbanTask"), { ssr: false })
 const DraftCompletionWizard = dynamic(() => import("./DraftCompletionWizard"), {
   ssr: false,
 });
-import { Check, Plus, FileEdit, X, RotateCcw, Eraser } from "lucide-react";
+import {
+  ArrowDownWideNarrow,
+  Check,
+  Plus,
+  FileEdit,
+  X,
+  RotateCcw,
+  Eraser,
+} from "lucide-react";
 import { getKanbanIcon } from "@/lib/kanban-icons";
 import { Action, KanbanColumn, Task } from "@/types/supabase";
 import { calculateCurrentValue } from "../../package/utils/various/calculateCurrentValue";
@@ -48,7 +56,7 @@ const CreateProductForm = dynamic(
 import { useToast } from "../ui/use-toast";
 import { useSiteId } from "@/hooks/use-site-id";
 import { useRealtimeKanban } from "@/hooks/use-realtime-kanban";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { logger } from "@/lib/logger";
 import { ManagerGuideButton } from "@/components/manager-guide";
 import {
@@ -92,6 +100,14 @@ import {
 
 import { getTaskCategoryIds } from "@/lib/task-category-ids";
 import { usesProductionEndDate } from "@/lib/kanban-card-date";
+import {
+  compareByValue,
+  KANBAN_SORT_LABELS,
+  KANBAN_SORT_MODES,
+  KANBAN_SORT_QUERY_PARAM,
+  parseKanbanSortMode,
+  type KanbanSortMode,
+} from "@/lib/kanban-sort";
 import {
   getFatturazioneInviataAge,
   isFatturazioneInviataColumn,
@@ -145,6 +161,7 @@ const Column = ({
   onTaskCreated,
   onTaskDeleted,
   cardFieldConfig,
+  sortMode = "default",
 }: any) => {
   const [isMovingTask, setIsMovingTask] = useState(false);
   const [modalCreate, setModalCreate] = useState(false);
@@ -388,43 +405,52 @@ const Column = ({
     );
   };
 
-  // Sort function based on column type
-  const sortCards = (cardsToSort: any[]) => {
-    return [...cardsToSort].sort((a: any, b: any) => {
-      // For "Trattativa": actionable offers first, then active follow-ups.
-      if (isTrattativaColumn) {
-        const priorityDiff =
-          getOfferTrattativaSortPriority(a) - getOfferTrattativaSortPriority(b);
-        if (priorityDiff !== 0) {
-          return priorityDiff;
-        }
-
-        return compareByDate(a, b, ["sent_date", "sentDate"]);
+  // Default sort based on column type (ordinamento predefinito, invariato)
+  const compareDefault = (a: any, b: any): number => {
+    // For "Trattativa": actionable offers first, then active follow-ups.
+    if (isTrattativaColumn) {
+      const priorityDiff =
+        getOfferTrattativaSortPriority(a) - getOfferTrattativaSortPriority(b);
+      if (priorityDiff !== 0) {
+        return priorityDiff;
       }
 
-      // Default sorting logic
-      if ((column.identifier || "").includes("SPED")) {
-        return (
-          (a.unique_code || "").localeCompare(b.unique_code || "") ||
-          (a.id || 0) - (b.id || 0)
-        );
-      }
+      return compareByDate(a, b, ["sent_date", "sentDate"]);
+    }
 
-      // Keep all other kanban cards aligned to the date shown on the card.
-      if (usesProductionEndDate(kanban)) {
-        return compareByDate(a, b, [
-          "produzione_data_fine",
-          "termine_produzione",
-          "termineProduzione",
-        ]);
-      }
+    // Default sorting logic
+    if ((column.identifier || "").includes("SPED")) {
+      return (
+        (a.unique_code || "").localeCompare(b.unique_code || "") ||
+        (a.id || 0) - (b.id || 0)
+      );
+    }
+
+    // Keep all other kanban cards aligned to the date shown on the card.
+    if (usesProductionEndDate(kanban)) {
       return compareByDate(a, b, [
-        "deliveryDate",
-        "delivery_date",
+        "produzione_data_fine",
         "termine_produzione",
         "termineProduzione",
       ]);
-    });
+    }
+    return compareByDate(a, b, [
+      "deliveryDate",
+      "delivery_date",
+      "termine_produzione",
+      "termineProduzione",
+    ]);
+  };
+
+  // Ordinamento scelto dall'utente: per valore con tie-breaker predefinito
+  const sortCards = (cardsToSort: any[]) => {
+    if (sortMode === "value_desc" || sortMode === "value_asc") {
+      return [...cardsToSort].sort(
+        (a: any, b: any) =>
+          compareByValue(a, b, sortMode) || compareDefault(a, b),
+      );
+    }
+    return [...cardsToSort].sort(compareDefault);
   };
 
   const invoiceTaskIds = (cardsToPrint: any[]) =>
@@ -843,6 +869,31 @@ function KanbanBoardInner({
   domain,
 }: KanbanBoardTypes) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const sortParam = searchParams?.get(KANBAN_SORT_QUERY_PARAM) ?? null;
+  const [sortMode, setSortMode] = useState<KanbanSortMode>(() =>
+    parseKanbanSortMode(sortParam),
+  );
+
+  // Il param nell'URL è la fonte della scelta: si aggiorna anche quando si
+  // cambia Kanban dal menù (link senza ?sort → torna a Predefinito).
+  useEffect(() => {
+    setSortMode(parseKanbanSortMode(sortParam));
+  }, [sortParam]);
+
+  const handleSortModeChange = useCallback((value: string) => {
+    const nextMode = parseKanbanSortMode(value);
+    setSortMode(nextMode);
+    if (typeof window === "undefined") return;
+    // replaceState aggiorna l'URL senza ricaricare i dati dal server
+    const url = new URL(window.location.href);
+    if (nextMode === "default") {
+      url.searchParams.delete(KANBAN_SORT_QUERY_PARAM);
+    } else {
+      url.searchParams.set(KANBAN_SORT_QUERY_PARAM, nextMode);
+    }
+    window.history.replaceState(window.history.state, "", url.toString());
+  }, []);
   const { siteId } = useSiteId(domain);
   const safeCategories = (Array.isArray(categories) ? categories : []).filter(
     (category: { name?: string | null }) =>
@@ -1394,7 +1445,9 @@ function KanbanBoardInner({
             : "Nessuna preferenza kanban in locale. Ricarico per sicurezza...",
       });
       setTimeout(() => {
-        window.location.reload();
+        const url = new URL(window.location.href);
+        url.searchParams.delete(KANBAN_SORT_QUERY_PARAM);
+        window.location.replace(url.toString());
       }, 400);
     } catch (error) {
       logger.warn("Error resetting kanban preferences:", error);
@@ -1796,13 +1849,37 @@ function KanbanBoardInner({
                   )}
 
                   <div className="ml-auto flex shrink-0 items-center gap-2">
+                    <Select value={sortMode} onValueChange={handleSortModeChange}>
+                      <SelectTrigger
+                        className={cn(
+                          "h-9 w-[190px] rounded-lg text-xs",
+                          sortMode !== "default" &&
+                            "border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-100",
+                        )}
+                        aria-label="Ordina le card"
+                        title="Ordina le card in tutte le colonne"
+                      >
+                        <span className="flex items-center gap-2">
+                          <ArrowDownWideNarrow className="h-3.5 w-3.5 shrink-0" />
+                          <span className="text-muted-foreground">Ordina:</span>
+                          <SelectValue />
+                        </span>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {KANBAN_SORT_MODES.map((mode) => (
+                          <SelectItem key={mode} value={mode} className="text-xs">
+                            {KANBAN_SORT_LABELS[mode]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={resetKanbanPreferences}
                       className="h-9 rounded-lg text-xs"
-                      title="Reset preferenze locali kanban (isSmall, cover, configurazione campi card)"
+                      title="Reset preferenze locali kanban (isSmall, cover, configurazione campi card, ordinamento)"
                     >
                       <Eraser className="mr-2 h-3.5 w-3.5" />
                       Reset preferenze
@@ -1927,6 +2004,7 @@ function KanbanBoardInner({
                       onTaskCreated={refetchTasks}
                       onTaskDeleted={refetchTasks}
                       cardFieldConfig={cardFieldConfig}
+                      sortMode={sortMode}
                     />
                   );
                 })}
