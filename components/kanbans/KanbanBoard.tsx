@@ -74,7 +74,6 @@ import KanbanManagementModal from "./KanbanManagementModal";
 import { saveKanban } from "@/app/sites/[domain]/kanban/actions/save-kanban.action";
 import { saveKanbanCardConfig } from "@/app/sites/[domain]/kanban/actions/save-kanban-card-config.action";
 import { Button } from "../ui/button";
-import { Skeleton } from "../ui/skeleton";
 import { Input } from "../ui/input";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
@@ -167,7 +166,6 @@ const Column = ({
   const [modalCreate, setModalCreate] = useState(false);
   const [modalCreateOffer, setModalCreateOffer] = useState(false);
   useLockKanbanDnd(modalCreate || modalCreateOffer);
-  const [isLoadingCards, setIsLoadingCards] = useState(true);
   const [readinessFilter, setReadinessFilter] = useState<
     "all" | "pronto" | "in_attesa"
   >("all");
@@ -201,7 +199,10 @@ const Column = ({
 
   const groupTasksByBaseNumber = (tasks: Task[]): { [key: string]: Task[] } => {
     return tasks.reduce((acc: { [key: string]: Task[] }, task) => {
-      const baseNumber = getBaseTaskNumber(task.unique_code!);
+      // Card senza codice (es. bozze): contate come progetto a sé, senza crash
+      const baseNumber = task.unique_code
+        ? getBaseTaskNumber(task.unique_code)
+        : `__senza_codice_${task.id}`;
       if (!acc[baseNumber]) {
         acc[baseNumber] = [];
       }
@@ -262,14 +263,6 @@ const Column = ({
     },
     [setNodeRef],
   );
-
-  useEffect(() => {
-    // Simulate a small delay to show loading state
-    const timer = setTimeout(() => {
-      setIsLoadingCards(false);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [cards]);
 
   // Check if this is the "Trattativa" column in an offer kanban (for follow-up dialog)
   const isTrattativaColumn =
@@ -809,39 +802,32 @@ const Column = ({
         }`}
         ref={setColumnBodyRef}
       >
-        {isLoadingCards
-          ? // Loading skeletons for cards
-            Array.from({ length: 3 }).map((_, index) => (
-              <div key={index} className="mb-4">
-                <Skeleton className="h-32 w-full rounded-lg" />
-              </div>
-            ))
-          : sortCards(visibleCards).map((card: any) =>
-              isTrattativaColumn ? (
-                <OfferMiniCard
-                  key={card.id}
-                  id={card.id}
-                  data={card}
-                  onCardClick={onMiniCardClick}
-                  domain={domain}
-                  onTaskDeleted={onTaskDeleted}
-                  cardFieldConfig={cardFieldConfig}
-                />
-              ) : (
-                <Card
-                  key={card.id}
-                  id={card.id}
-                  title={card.title}
-                  data={card}
-                  columnIndex={column.position}
-                  history={history}
-                  isSmall={areAllTabsClosed}
-                  domain={domain}
-                  onTaskDeleted={onTaskDeleted}
-                  cardFieldConfig={cardFieldConfig}
-                />
-              )
-            )}
+        {sortCards(visibleCards).map((card: any) =>
+          isTrattativaColumn ? (
+            <OfferMiniCard
+              key={card.id}
+              id={card.id}
+              data={card}
+              onCardClick={onMiniCardClick}
+              domain={domain}
+              onTaskDeleted={onTaskDeleted}
+              cardFieldConfig={cardFieldConfig}
+            />
+          ) : (
+            <Card
+              key={card.id}
+              id={card.id}
+              title={card.title}
+              data={card}
+              columnIndex={column.position}
+              history={history}
+              isSmall={areAllTabsClosed}
+              domain={domain}
+              onTaskDeleted={onTaskDeleted}
+              cardFieldConfig={cardFieldConfig}
+            />
+          )
+        )}
       </div>
     </div>
   );
