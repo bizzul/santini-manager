@@ -143,7 +143,7 @@ export async function POST(
       parsed.data.prezzo != null && Number.isFinite(parsed.data.prezzo)
         ? parsed.data.prezzo
         : null;
-    let catalogSupplementoId = parsed.data.catalogSupplementoId || null;
+    const catalogSupplementoId = parsed.data.catalogSupplementoId || null;
 
     if (catalogSupplementoId) {
       const { data: catalogRow, error: catalogError } = await supabase

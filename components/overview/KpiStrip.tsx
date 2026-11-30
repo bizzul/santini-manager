@@ -109,7 +109,7 @@ export function KpiStrip({ kpi }: { kpi: OverviewKpi }) {
           {kpi.giorniFermoMax}
           <span className="ml-1 text-base font-medium text-muted-foreground">gg</span>
         </div>
-        <div className="text-xs text-muted-foreground">card attiva piu' ferma</div>
+        <div className="text-xs text-muted-foreground">card attiva più ferma</div>
       </Card>
     </div>
   );

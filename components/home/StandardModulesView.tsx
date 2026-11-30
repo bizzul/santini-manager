@@ -214,10 +214,10 @@ export function StandardModulesView({
   const activeEntry = useMemo(() => {
     if (!activeModuleName) return null;
     for (const group of groups) {
-      const module = group.modules.find(
+      const found = group.modules.find(
         (entry) => entry.name === activeModuleName
       );
-      if (module) return { module, category: group.category };
+      if (found) return { module: found, category: group.category };
     }
     return null;
   }, [groups, activeModuleName]);

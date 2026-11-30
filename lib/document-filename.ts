@@ -62,7 +62,7 @@ export function buildDocumentFilename(input: {
   );
 
   const stem = `${projectNumber}_${input.documentType}_${clientName}_${dateStamp}`;
-  let filename = `${stem}.${extension}`;
+  const filename = `${stem}.${extension}`;
   if (!existing.has(filename.toLowerCase())) {
     return filename;
   }

@@ -44,7 +44,7 @@ export function ContenitoriFisiciPanel({
               <th className="px-2 py-2 text-right font-medium">Card dentro</th>
               <th className="px-2 py-2 text-right font-medium">Limite</th>
               <th className="px-2 py-2 text-left font-medium">Semaforo</th>
-              <th className="px-4 py-2 text-right font-medium">Card piu' ferma (gg)</th>
+              <th className="px-4 py-2 text-right font-medium">Card più ferma (gg)</th>
             </tr>
           </thead>
           <tbody>

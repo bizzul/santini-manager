@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     }
 
     const ids = (data ?? []).map((row: { id: string }) => row.id);
-    let stats: Record<string, { yes: number; no: number }> = {};
+    const stats: Record<string, { yes: number; no: number }> = {};
     if (ids.length > 0) {
       const { data: statRows } = await supabase
         .from("support_kb_article_stats")
