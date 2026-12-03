@@ -100,3 +100,47 @@ comunque provati nell'app subito dopo l'applicazione reale.
 4. **Repository pubblico**: lo puo' rendere privato solo il proprietario.
 5. Le altre funzioni `SECURITY DEFINER` eseguibili da `anon` sono quelle usate
    dalle policy: si sistemano insieme alla migration 1 dell'ondata A.
+
+## 7. Ondata A: stato al 04.12.2026, 01:00
+
+### Applicato
+
+`20260923090000_rls_helpers_indici` (punto 1 dell'ordine R2), registrata sul DB
+come `rls_helpers_indici`. Nessun effetto per l'utente:
+
+- `is_superadmin()` ridefinita su `auth_id`; verificata come superadmin (vero) e
+  come utente Santini (falso); `support_tickets` leggibile dal superadmin.
+- create `user_in_organization`, `user_is_admin`, `user_shares_tenancy_with`;
+- creati 6 indici (`KanbanColumn_kanbanId_idx`, `ClientAddress_clientId_idx`,
+  `File_taskId_idx`, `File_errortrackingId_idx`, `RolesToTimetracking_B_idx`,
+  `RolesToUser_B_idx`); gli altri 6 esistevano gia'.
+- Nessuna policy che usa `is_superadmin()` e' valutata per `anon`/`public`: la
+  revoca ad `anon` non cambia nulla.
+
+### Non applicato
+
+Punti 2–7 (`091000`, `092000`, `092100`, `092200`, `093000`, `093100`): in
+attesa di conferma esplicita di Matteo. Nessuna tabella dell'ondata A ha la RLS
+attiva.
+
+### Verifiche fatte prima di applicare i punti 2–7
+
+| Verifica | Esito |
+|---|---|
+| Righe con `site_id` nullo nelle 23 tabelle dell'ondata A | 0 ovunque, tranne `Action` (1 894 su 5 493) ed `Errortracking` (1 su 1) |
+| Traffico reale 24 h: coppie utente/spazio | 8 utenti non superadmin, tutti e solo su Santini, tutti presenti in `user_sites` e in `user_organizations` |
+| Richieste senza filtro `site_id` su tabelle dell'ondata A | solo letture su `Client`, `Action`, `QualityControl`, `PackingControl`, `Kanban`, `KanbanCategory`: con la RLS restituiscono le righe del proprio spazio |
+| Cron `auto-archive` (D-5) | gia' fermo da marzo 2026, vedi §4: non blocca l'ondata A |
+
+### Effetto noto del punto 5 su `Action`
+
+Quattro percorsi inseriscono in `Action` senza `site_id` con il client di
+sessione: `projects/actions/archived-item-action.ts`,
+`projects/actions/bulk-unarchive.action.ts`,
+`kanban/actions/archived-item-action.ts` (quando manca il dominio) e
+`projects/actions/edit-item.action.ts` (quando manca il `siteId`). Dopo il
+punto 5 quell'insert viene rifiutato (42501). In tutti e quattro l'errore non
+viene propagato: l'operazione dell'utente riesce, si perde solo la riga di
+registro, circa 9–15 al mese, gia' oggi invisibile nelle viste per spazio.
+Correzione consigliata, separata: passare sempre `site_id` in quei quattro
+punti.
