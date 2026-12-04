@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import { NextRequest, NextResponse } from "next/server";
 import {
   PDFDocument,
@@ -405,6 +406,8 @@ async function buildProductsReport(
       { status: 400 },
     );
   }
+  const access = await requireApiAccess(req, siteContext.siteId);
+  if (!access.ok) return access.response;
 
   const supabase = createServiceClient();
   let query = supabase

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import ExcelJS from "exceljs";
 import {
   addWorkbookReportHeader,
@@ -124,6 +125,8 @@ async function buildInventoryReport(req: NextRequest, categoryIds: string[]) {
       { status: 400 },
     );
   }
+  const access = await requireApiAccess(req, siteContext.siteId);
+  if (!access.ok) return access.response;
 
   const supabase = createServiceClient();
   const selectedCategoryIds = categoryIds.filter(Boolean);

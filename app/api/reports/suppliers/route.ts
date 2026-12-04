@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import { getSiteContext, hasSiteId } from "@/lib/site-context";
 import { createServiceClient } from "@/utils/supabase/server";
 import { createTabularReportResponse } from "@/lib/tabular-report-export";
@@ -22,6 +23,8 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
   }
+  const access = await requireApiAccess(req, siteContext.siteId);
+  if (!access.ok) return access.response;
 
   const payload = await req.json().catch(() => null);
   const format = payload?.format === "pdf" ? "pdf" : "excel";

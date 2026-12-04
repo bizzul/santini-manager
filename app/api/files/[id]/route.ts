@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import { createClient } from "@/utils/supabase/server";
 
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const access = await requireApiAccess(req);
+  if (!access.ok) return access.response;
   try {
     const { id } = await params;
     const fileId = parseInt(id, 10);
@@ -84,6 +87,8 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const access = await requireApiAccess(req);
+  if (!access.ok) return access.response;
   try {
     const { id } = await params;
     const fileId = parseInt(id, 10);

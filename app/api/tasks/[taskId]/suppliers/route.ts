@@ -1,4 +1,5 @@
 import { createClient } from "../../../../../utils/supabase/server";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import { NextResponse } from "next/server";
 
 function normalizeSupplyDays(value: unknown): number | null | undefined {
@@ -38,6 +39,8 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ taskId: string }> },
 ) {
+  const access = await requireApiAccess(request);
+  if (!access.ok) return access.response;
   try {
     const supabase = await createClient();
     const { taskId } = await params;
@@ -66,6 +69,8 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ taskId: string }> },
 ) {
+  const access = await requireApiAccess(request);
+  if (!access.ok) return access.response;
   try {
     const supabase = await createClient();
     const { taskId } = await params;

@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import { createClient } from "@/utils/supabase/server";
 import { getSiteContext } from "@/lib/site-context";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  const access = await requireApiAccess(request);
+  if (!access.ok) return access.response;
   try {
     const supabase = await createClient();
     const { siteId } = await getSiteContext(request);

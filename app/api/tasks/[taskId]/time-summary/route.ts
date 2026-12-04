@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import { createServiceClient } from "@/utils/supabase/server";
 import { getSiteContext, hasSiteId } from "@/lib/site-context";
 import { buildCollaboratorTimeSummaries, roundCurrency } from "@/lib/project-consuntivo";
@@ -24,6 +25,8 @@ export async function GET(
       { status: 400 },
     );
   }
+  const access = await requireApiAccess(req, siteContext.siteId);
+  if (!access.ok) return access.response;
 
   const { taskId: taskIdParam } = await params;
   const taskId = Number(taskIdParam);

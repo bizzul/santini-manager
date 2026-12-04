@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import { createServiceClient } from "@/utils/supabase/server";
 import { getSiteContext, getSiteContextFromDomain } from "@/lib/site-context";
 import { logger } from "@/lib/logger";
@@ -29,6 +30,8 @@ export async function GET(req: NextRequest) {
                 { status: 400 },
             );
         }
+        const access = await requireApiAccess(req, siteId);
+        if (!access.ok) return access.response;
 
         // Query directly with site filter
         const { data: categories, error } = await supabase
@@ -74,6 +77,8 @@ export async function POST(req: NextRequest) {
                 { status: 400 },
             );
         }
+        const access = await requireApiAccess(req, siteId);
+        if (!access.ok) return access.response;
 
         const body = await req.json();
         const { name, code, description } = body;

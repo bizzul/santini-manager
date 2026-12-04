@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import ExcelJS from "exceljs";
 import { calculateCurrentValue } from "../../../../package/utils/various/calculateCurrentValue";
 import {
@@ -95,6 +96,8 @@ async function buildProjectsReport(
       { status: 400 },
     );
   }
+  const access = await requireApiAccess(req, siteContext.siteId);
+  if (!access.ok) return access.response;
 
   const supabase = createServiceClient();
   let tasksQuery = supabase

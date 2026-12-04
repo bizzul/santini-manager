@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import { getSiteContext, hasSiteId } from "@/lib/site-context";
 import { fetchClientManagerSummary } from "@/lib/client-manager-summary";
 import { formatSwissCurrency } from "@/lib/project-consuntivo";
@@ -33,6 +34,8 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
   }
+  const access = await requireApiAccess(req, siteContext.siteId);
+  if (!access.ok) return access.response;
 
   const payload = await req.json().catch(() => null);
   const clientId = Number(payload?.clientId);

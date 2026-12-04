@@ -1,4 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 
@@ -6,6 +7,8 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ taskId: string }> }
 ) {
+  const access = await requireApiAccess(request);
+  if (!access.ok) return access.response;
   try {
     const supabase = await createClient();
     const { taskId: taskIdParam } = await params;

@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiAccess } from "@/lib/api/require-api-access";
 import { createClient } from "../../../../utils/supabase/server";
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const access = await requireApiAccess(req);
+  if (!access.ok) return access.response;
   const { id: item } = await params;
   const body = await req.json();
   const todayDate = new Date();
