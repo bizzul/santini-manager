@@ -144,3 +144,62 @@ viene propagato: l'operazione dell'utente riesce, si perde solo la riga di
 registro, circa 9–15 al mese, gia' oggi invisibile nelle viste per spazio.
 Correzione consigliata, separata: passare sempre `site_id` in quei quattro
 punti.
+
+## 8. Ondata A applicata (04.12.2026, 08:04–08:10)
+
+Con conferma esplicita di Matteo, applicati in produzione i punti 2–7
+dell'ordine R2, uno alla volta, ognuno con `lock_timeout = 3s`:
+
+| Punto | Nome registrato sul DB | File nel repo |
+|---|---|---|
+| 2 | `rls_fix_policy_errate` | `20260923091000_rls_fix_policy_errate.sql` |
+| 3 | `rls_a_task_kanban` | `20260923092000_rls_a_task_kanban.sql` |
+| 4 | `rls_a_anagrafiche` | `20260923092100_rls_a_anagrafiche.sql` |
+| 5 | `rls_a_ore_errori_qualita` | `20260923092200_rls_a_ore_errori_qualita.sql` |
+| 6 | `rls_a_inventory` | `20260923093000_rls_a_inventory.sql` |
+| 7 | `rls_a_site_modules` | `20260923093100_rls_a_site_modules.sql` |
+
+Le versioni nello storico Supabase portano la data di applicazione
+(`20261204…`), non quella del file.
+
+### Verifica dopo l'applicazione (utenti simulati, sola lettura)
+
+24 tabelle controllate, 0 anomalie, 0 tabelle dell'ondata senza RLS.
+
+| Tabella | Utente Santini vede / atteso | Utente Estrella vede di Santini | Superadmin vede / totale |
+|---|---|---|---|
+| `Task` | 605 / 605 | 0 | 969 / 969 |
+| `Kanban` | 12 / 12 | 0 | 97 / 97 |
+| `KanbanCategory` | 6 / 6 | 0 | 49 / 49 |
+| `attendance_entries` | 594 / 594 | 0 | 994 / 994 |
+| `Client` | 351 / 351 | 0 | 685 / 685 |
+| `Supplier` | 20 / 20 | 0 | 70 / 70 |
+| `Product` | 69 / 69 | 0 | 95 / 95 |
+| `Product_category` | 9 / 9 | 0 | 33 / 33 |
+| `Timetracking` | 3 636 / 3 636 | 0 | 3 648 / 3 648 |
+| `Action` | 3 114 / 3 114 | 0 | 5 493 / 5 493 |
+| `Errortracking` | 0 / 0 | 0 | 1 / 1 |
+| `inventory_categories` | 9 / 9 | 0 | 100 / 100 |
+| `inventory_items` | 10 / 10 | 0 | 170 / 170 |
+| `inventory_item_variants` | 10 / 10 | 0 | 173 / 173 |
+| `inventory_suppliers` | 23 / 23 | 0 | 88 / 88 |
+| `inventory_warehouses` | 0 / 0 | 0 | 9 / 9 |
+| `inventory_subcategory_images` | 26 / 26 | 0 | 30 / 30 |
+| `site_modules` | 33 / 33 | 0 | 493 / 493 |
+
+`Department`, `Exit_checklist`, `PackingControl`, `PackingMasterItem`,
+`QcMasterItem`, `QualityControl` sono vuote.
+
+- Scrittura come utente Santini: update su un proprio `Client` e su una propria
+  riga `Timetracking` = 1 riga; insert in `Action` con `site_id` riuscito;
+  insert in `Action` senza `site_id` rifiutato (42501), come previsto in §7.
+- Tempo massimo di un conteggio completo con RLS: 156 ms (`Timetracking`).
+- App da superadmin: dashboard, tre Kanban, progetti, clienti, ore, magazzino,
+  fornitori ricaricati senza richieste fallite.
+
+### Da fare
+
+- Giro di prova da utente non superadmin (Kanban con spostamento card,
+  registrazione ore, presenze, magazzino).
+- 24 h di osservazione dei log (`42501`, `403`) prima dell'ondata B.
+- Passare `site_id` nei quattro inserimenti in `Action` elencati in §7.
