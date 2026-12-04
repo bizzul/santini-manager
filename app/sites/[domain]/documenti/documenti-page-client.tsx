@@ -53,6 +53,7 @@ import {
 import { getTipoDocumentoLabel } from "@/lib/documenti/template-types";
 import { DocumentPreview } from "@/components/documenti/document-preview";
 import { isCommercialType } from "@/lib/documenti/document-types";
+import { formatSwissAmount } from "@/lib/format-swiss-number";
 
 interface RigaDb {
   descrizione: string;
@@ -473,7 +474,7 @@ export function DocumentiPageClient({
                       <dt className="text-xs uppercase text-muted-foreground">Totale</dt>
                       <dd>
                         {doc.totale_chf != null
-                          ? Number(doc.totale_chf).toFixed(2)
+                          ? formatSwissAmount(doc.totale_chf)
                           : "—"}
                       </dd>
                     </div>
@@ -549,7 +550,7 @@ export function DocumentiPageClient({
                     </TableCell>
                     <TableCell className="text-right">
                       {doc.totale_chf != null
-                        ? Number(doc.totale_chf).toFixed(2)
+                        ? formatSwissAmount(doc.totale_chf)
                         : "—"}
                     </TableCell>
                     <TableCell>

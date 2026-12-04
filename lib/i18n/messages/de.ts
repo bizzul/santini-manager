@@ -99,6 +99,11 @@ export const deMessages: DeepPartialWiden<Messages> = {
     navMenu: "Menü",
     addMedia: "Foto / Dokument hinzufügen",
   },
+  theme: {
+    light: "Hell",
+    dark: "Dunkel",
+    adaptive: "Auto",
+  },
   topbar: {
     fallbackSection: "Arbeitsbereich",
     brand: "Full Data Manager",

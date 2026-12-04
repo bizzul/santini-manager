@@ -171,7 +171,7 @@ export function EditableSelectCell<T = any>({
             <span
               className={cn(
                 "truncate",
-                showEmpty && "text-muted-foreground"
+                showEmpty && "text-xs italic text-muted-foreground/70"
               )}
             >
               {currentLabel}

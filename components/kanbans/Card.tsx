@@ -738,7 +738,14 @@ function Card({
     return Number.isFinite(value) ? value : 0;
   }, [data.activeMachinesCount]);
 
-  const showActivity = isFieldVisible("activity");
+  // La riga attivita' (collaboratori, fornitori, macchine) si mostra solo se
+  // c'e' almeno un dato: niente righe "0 0 0" sulle card ancora vuote.
+  const showActivity =
+    isFieldVisible("activity") &&
+    (workedCollaboratorsCount > 0 ||
+      activeSuppliersCount > 0 ||
+      activeMachinesCount > 0 ||
+      collaboratorTimeSummaries.length > 0);
 
   // Badge di stato temporale da mostrare inline nell'header
   // (visibile sia in modalita' normal che small)
@@ -1285,15 +1292,15 @@ function Card({
 
                 {showActivity && (
                   <div className="mb-0.5 flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1" title="Collaboratori con ore">
                       <span className="h-2 w-2 rounded-full bg-sky-500" />
                       {workedCollaboratorsCount}
                     </span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1" title="Fornitori attivi">
                       <span className="h-2 w-2 rounded-full bg-emerald-500" />
                       {activeSuppliersCount}
                     </span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1" title="Macchine usate">
                       <span className="h-2 w-2 rounded-full bg-amber-500" />
                       {activeMachinesCount}
                     </span>

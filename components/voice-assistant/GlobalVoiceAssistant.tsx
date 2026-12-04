@@ -931,7 +931,7 @@ export function GlobalVoiceAssistant() {
         <Sheet open={open} onOpenChange={handleOpenChange}>
             <Button
                 type="button"
-                className="fixed bottom-6 right-6 z-50 h-12 w-12 rounded-full shadow-lg focus-visible:ring-4"
+                className="fixed bottom-24 right-4 z-50 h-11 w-11 rounded-full shadow-lg opacity-80 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-4 md:bottom-6 md:right-6"
                 onClick={() => handleOpenChange(true)}
                 title="Apri assistente vocale"
                 aria-label="Apri assistente vocale"

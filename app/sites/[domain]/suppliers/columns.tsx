@@ -206,7 +206,7 @@ export const createColumns = (
     {
       accessorKey: "cap",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Cap." />
+        <DataTableColumnHeader column={column} title="CAP" />
       ),
       cell: ({ row }) => (
         <EditableCell
@@ -221,7 +221,7 @@ export const createColumns = (
     {
       accessorKey: "location",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Location" />
+        <DataTableColumnHeader column={column} title="Località" />
       ),
       cell: ({ row }) => (
         <EditableCell
@@ -236,7 +236,7 @@ export const createColumns = (
     {
       accessorKey: "website",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Website" />
+        <DataTableColumnHeader column={column} title="Sito web" />
       ),
       cell: ({ row }) => (
         <EditableCell
@@ -315,7 +315,7 @@ export const createColumns = (
     {
       accessorKey: "lastAction.createdAt",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Modifica" />
+        <DataTableColumnHeader column={column} title="Ultima modifica" />
       ),
       size: 100,
       cell: ({ row }) => {
@@ -354,7 +354,7 @@ export const createColumns = (
     {
       accessorKey: "lastAction.User",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Da" />
+        <DataTableColumnHeader column={column} title="Modificato da" />
       ),
       size: 60,
       cell: ({ row }) => {

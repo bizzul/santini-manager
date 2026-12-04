@@ -178,6 +178,7 @@ export function DataTable<TData, TValue>({
     columns,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize: 20 } },
     onSortingChange: setSorting,
     getSortedRowModel: getSortedRowModel(),
     onColumnSizingChange: setColumnSizing,

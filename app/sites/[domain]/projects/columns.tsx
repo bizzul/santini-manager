@@ -495,6 +495,7 @@ export const createColumns = (config: ColumnsConfig): ColumnDef<ProjectRow>[] =>
     // --- Note (editable popover) ---
     {
       id: "notes_icon",
+      meta: { label: "Note" },
       header: () => (
         <div className="flex items-center justify-center w-full">
           <span className="text-xs font-medium">Note</span>
@@ -517,9 +518,14 @@ export const createColumns = (config: ColumnsConfig): ColumnDef<ProjectRow>[] =>
     // --- Reports ---
     {
       id: "reports",
+      meta: { label: "Rapporti" },
       header: () => (
-        <div className="flex items-center justify-center w-full">
-          <FileText className="h-4 w-4" />
+        <div
+          className="flex items-center justify-center w-full"
+          title="Rapporti"
+          aria-label="Rapporti"
+        >
+          <FileText className="h-4 w-4" aria-hidden="true" />
         </div>
       ),
       size: 50,
@@ -561,9 +567,14 @@ export const createColumns = (config: ColumnsConfig): ColumnDef<ProjectRow>[] =>
     // --- Google Maps ---
     {
       id: "google_maps",
+      meta: { label: "Mappa" },
       header: () => (
-        <div className="flex items-center justify-center w-full">
-          <MapPin className="h-4 w-4" />
+        <div
+          className="flex items-center justify-center w-full"
+          title="Mappa"
+          aria-label="Mappa"
+        >
+          <MapPin className="h-4 w-4" aria-hidden="true" />
         </div>
       ),
       size: 50,
@@ -597,9 +608,14 @@ export const createColumns = (config: ColumnsConfig): ColumnDef<ProjectRow>[] =>
     // --- Consuntivo ---
     {
       id: "consuntivo",
+      meta: { label: "Consuntivo" },
       header: () => (
-        <div className="flex items-center justify-center w-full">
-          <Settings className="h-4 w-4" />
+        <div
+          className="flex items-center justify-center w-full"
+          title="Consuntivo"
+          aria-label="Consuntivo"
+        >
+          <Settings className="h-4 w-4" aria-hidden="true" />
         </div>
       ),
       size: 50,
@@ -641,9 +657,14 @@ export const createColumns = (config: ColumnsConfig): ColumnDef<ProjectRow>[] =>
     // --- Project files ---
     {
       id: "project_files",
+      meta: { label: "File di progetto" },
       header: () => (
-        <div className="flex items-center justify-center w-full">
-          <Folder className="h-4 w-4" />
+        <div
+          className="flex items-center justify-center w-full"
+          title="File di progetto"
+          aria-label="File di progetto"
+        >
+          <Folder className="h-4 w-4" aria-hidden="true" />
         </div>
       ),
       size: 50,

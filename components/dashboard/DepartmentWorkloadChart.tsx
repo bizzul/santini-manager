@@ -63,7 +63,7 @@ export default function DepartmentWorkloadChart({
               <div
                 key={row.department}
                 className="flex items-center gap-2.5"
-                title={`${label}: ${row.count} commesse attive`}
+                title={`${label}: ${row.count} ${row.count === 1 ? "commessa attiva" : "commesse attive"}`}
               >
                 <div
                   className="flex h-5 w-5 shrink-0 items-center justify-center rounded"

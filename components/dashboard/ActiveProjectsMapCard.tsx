@@ -564,7 +564,7 @@ export default function ActiveProjectsMapCard({
 
       {filteredUnresolvedCount > 0 && (
         <p className="dashboard-panel-subtitle">
-          {filteredUnresolvedCount} progetto/i esclusi: indirizzo non valido o non geocodificabile.
+          {filteredUnresolvedCount === 1 ? "1 progetto escluso" : `${filteredUnresolvedCount} progetti esclusi`}: indirizzo non valido o non geocodificabile.
         </p>
       )}
 

@@ -171,7 +171,7 @@ export const createColumns = (
     {
       accessorKey: "cap",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Cap." />
+        <DataTableColumnHeader column={column} title="CAP" />
       ),
       cell: ({ row }) => (
         <EditableCell
@@ -186,7 +186,7 @@ export const createColumns = (
     {
       accessorKey: "location",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Location" />
+        <DataTableColumnHeader column={column} title="Località" />
       ),
       cell: ({ row }) => (
         <EditableCell
@@ -201,7 +201,7 @@ export const createColumns = (
     {
       accessorKey: "website",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Website" />
+        <DataTableColumnHeader column={column} title="Sito web" />
       ),
       cell: ({ row }) => (
         <EditableCell

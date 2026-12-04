@@ -83,8 +83,8 @@ export function DataTable({
 
   return (
     <>
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 py-4 sm:items-center">
+        <div className="flex flex-wrap items-start gap-4 sm:items-center">
           <DebouncedInput
             value={globalFilter ?? ""}
             onChange={(value) => setGlobalFilter(String(value))}
@@ -101,7 +101,7 @@ export function DataTable({
                 ?.setFilterValue(value === "all" ? "" : value)
             }
           >
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="w-[180px] shrink-0">
               <SelectValue placeholder="Filtra per ruolo" />
             </SelectTrigger>
             <SelectContent>
@@ -119,7 +119,7 @@ export function DataTable({
               table.getColumn("enabled")?.setFilterValue(value)
             }
           >
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="w-[180px] shrink-0">
               <SelectValue placeholder="Filtra per stato" />
             </SelectTrigger>
             <SelectContent>

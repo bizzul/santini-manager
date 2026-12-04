@@ -377,12 +377,12 @@ export function AddCollaboratorDialog(
             <DialogTrigger asChild>
                 <Button className="gap-2">
                     <Plus className="h-4 w-4" />
-                    Aggiungi Collaboratore
+                    Aggiungi collaboratore
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[640px]">
                 <DialogHeader>
-                    <DialogTitle>Aggiungi Collaboratore</DialogTitle>
+                    <DialogTitle>Aggiungi collaboratore</DialogTitle>
                     <DialogDescription>
                         Aggiungi un membro già presente nell&apos;organizzazione
                         oppure invita un nuovo collaboratore via email.

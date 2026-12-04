@@ -621,16 +621,6 @@ export function AppSidebar() {
                       id: kanban.id || kanban.identifier,
                       count: kanban.projectCount ?? 0,
                     }))),
-              ...(isSuperAdmin
-                ? [
-                    {
-                      label: t("nav.createKanban"),
-                      icon: "faPlus" as const,
-                      action: () => openCreateModal(category.id),
-                      alert: false,
-                    },
-                  ]
-                : []),
             ],
           };
         }
@@ -638,7 +628,8 @@ export function AppSidebar() {
 
       const uncategorizedKanbans = kanbansLocal.filter((k) => !k.category_id);
 
-      if (uncategorizedKanbans.length > 0 || isSuperAdmin) {
+      // Il gruppo "Senza categoria" compare solo se contiene qualcosa.
+      if (uncategorizedKanbans.length > 0) {
         kanbanSubItems.push({
           key: "kanban-uncategorized",
           label: t("nav.uncategorized"),
@@ -668,17 +659,18 @@ export function AppSidebar() {
                     id: kanban.id || kanban.identifier,
                     count: kanban.projectCount ?? 0,
                   }))),
-            ...(isSuperAdmin
-              ? [
-                  {
-                    label: t("nav.createKanban"),
-                    icon: "faPlus" as const,
-                    action: () => openCreateModal(null),
-                    alert: false,
-                  },
-                ]
-              : []),
           ],
+        });
+      }
+
+      // Un solo "Crea Kanban" in fondo all'elenco, invece di uno per categoria.
+      if (isSuperAdmin) {
+        kanbanSubItems.push({
+          key: "kanban-create",
+          label: t("nav.createKanban"),
+          icon: "faPlus" as const,
+          action: () => openCreateModal(null),
+          alert: false,
         });
       }
 

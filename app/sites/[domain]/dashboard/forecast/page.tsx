@@ -80,7 +80,7 @@ export default async function SiteDashboardForecastPage({
     <PageLayout>
       <DashboardTabs />
       <PageHeader
-        title={`${t("forecast.pageTitle")} - ${verticalProfile.pageCopy.dashboardOverviewTitle}`}
+        title={`Dashboard - ${t("forecast.pageTitle")}`}
         subtitle={t("forecast.pageSubtitle")}
       />
       <PageContent>

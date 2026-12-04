@@ -540,7 +540,7 @@ export const createColumns = (
     id: "last_modified",
     accessorKey: "lastAction.createdAt",
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title="Modifica" />
+      <DataTableColumnHeader column={column} title="Ultima modifica" />
     ),
     size: 100,
     cell: ({ row }) => {
@@ -596,7 +596,7 @@ export const createColumns = (
     id: "last_modified_by",
     accessorKey: "lastAction.User",
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title="Da" />
+      <DataTableColumnHeader column={column} title="Modificato da" />
     ),
     size: 60,
     cell: ({ row }) => {

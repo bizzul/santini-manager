@@ -82,7 +82,7 @@ export const DEFAULT_SITE_VERTICAL_PROFILE: SiteVerticalProfile = {
         productsPageTitle: "Prodotti in vendita",
         productsPageSubtitle: "Catalogo articoli e listini pronti per offerte e ordini",
         inventoryPageTitle: "Magazzino",
-        inventoryPageSubtitle: "Giacenze, articoli e disponibilita per la gestione operativa",
+        inventoryPageSubtitle: "Giacenze, articoli e disponibilità per la gestione operativa",
         suppliersTitle: "Fornitori",
         suppliersSubtitle: "Anagrafica e gestione fornitori",
         projectsTitle: "Gestione Progetti",
@@ -191,7 +191,7 @@ export const BENICCHIO_SITE_VERTICAL_PROFILE: SiteVerticalProfile = {
             "Catalogo articoli e listini pronti per offerte e ordini",
         inventoryPageTitle: "Magazzino",
         inventoryPageSubtitle:
-            "Giacenze, articoli e disponibilita per la gestione operativa",
+            "Giacenze, articoli e disponibilità per la gestione operativa",
         suppliersTitle: "Fornitori",
         suppliersSubtitle: "Anagrafica e gestione fornitori",
         projectsTitle: "Gestione Progetti",

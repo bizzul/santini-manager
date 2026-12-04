@@ -324,19 +324,19 @@ export function SupportWidget({ enabled }: { enabled: boolean }) {
 
   return (
     <>
-      {/* Anchored on the same corner as GlobalVoiceAssistant; spacer keeps this FAB in the slot above the mic. */}
+      {/* Stesso angolo di GlobalVoiceAssistant (sopra la barra in basso su telefono); lo spazio vuoto tiene questo pulsante sopra il microfono. */}
       <div className="pointer-events-none fixed bottom-24 right-4 z-50 flex flex-col items-end gap-3 md:bottom-6 md:right-6">
         <Button
           type="button"
           size="icon"
           aria-label="Apri supporto tecnico"
           title="Supporto tecnico"
-          className="pointer-events-auto h-12 w-12 rounded-full bg-primary text-primary-foreground shadow-lg"
+          className="pointer-events-auto h-11 w-11 rounded-full bg-primary text-primary-foreground shadow-lg opacity-80 transition-opacity hover:opacity-100 focus-visible:opacity-100"
           onClick={() => setOpen(true)}
         >
           <Headset className="h-5 w-5" />
         </Button>
-        <span className="h-12 w-12" aria-hidden="true" />
+        <span className="h-11 w-11" aria-hidden="true" />
       </div>
 
       <Sheet open={open} onOpenChange={setOpen}>

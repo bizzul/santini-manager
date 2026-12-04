@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Moon, Sun, SunMoon } from "lucide-react";
 import { useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n/i18n-provider";
 import {
   SITE_THEME_DEFAULT_MODE,
   SITE_THEME_MODE_STORAGE_KEY,
@@ -15,14 +16,15 @@ import {
 
 const MODE_META: Record<
   SiteThemeMode,
-  { label: string; icon: ComponentType<{ className?: string }> }
+  { labelKey: string; icon: ComponentType<{ className?: string }> }
 > = {
-  light: { label: "Light", icon: Sun },
-  dark: { label: "Dark", icon: Moon },
-  adaptive: { label: "Adaptive", icon: SunMoon },
+  light: { labelKey: "theme.light", icon: Sun },
+  dark: { labelKey: "theme.dark", icon: Moon },
+  adaptive: { labelKey: "theme.adaptive", icon: SunMoon },
 };
 
 export function ThemeSwitcher() {
+  const t = useT();
   const [mounted, setMounted] = useState(false);
   const [currentMode, setCurrentMode] = useState<SiteThemeMode>(SITE_THEME_DEFAULT_MODE);
   const { setTheme } = useTheme();
@@ -120,7 +122,7 @@ export function ThemeSwitcher() {
               key={mode}
               type="button"
               onClick={() => handleSelectMode(mode)}
-              aria-label={`Imposta modalita ${MODE_META[mode].label}`}
+              aria-label={`Tema: ${t(MODE_META[mode].labelKey)}`}
               className={cn(
                 "flex items-center justify-center rounded-xl border transition-colors",
                 "border-transparent text-[hsl(var(--sidebar-foreground)/0.68)] hover:bg-[hsl(var(--sidebar-card-strong)/0.7)] hover:text-[hsl(var(--sidebar-foreground))]",
@@ -129,11 +131,11 @@ export function ThemeSwitcher() {
                 isActive &&
                   "border-[hsl(var(--sidebar-border)/0.8)] bg-[hsl(var(--sidebar-card-strong)/0.95)] text-[hsl(var(--sidebar-foreground))] shadow-sm dark:border-white/10 dark:bg-white/15 dark:text-white"
               )}
-              title={`Modalita ${MODE_META[mode].label}`}
+              title={`Tema: ${t(MODE_META[mode].labelKey)}`}
             >
               <Icon className="h-4 w-4" />
               {!isCollapsed && (
-                <span className="text-[11px] font-medium">{MODE_META[mode].label}</span>
+                <span className="text-[11px] font-medium">{t(MODE_META[mode].labelKey)}</span>
               )}
             </button>
           );
