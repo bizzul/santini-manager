@@ -173,8 +173,11 @@ export async function editItem(formData: any, id: number, domain?: string) {
           user_id: userId, // Use authId directly
         };
 
-        if (siteId) {
-          actionData.site_id = siteId;
+        // Senza dominio lo spazio e' quello del progetto: con la RLS su
+        // "Action" una riga senza site_id viene rifiutata.
+        const actionSiteId = siteId ?? taskCreate.site_id;
+        if (actionSiteId) {
+          actionData.site_id = actionSiteId;
         }
         if (organizationId) {
           actionData.organization_id = organizationId;

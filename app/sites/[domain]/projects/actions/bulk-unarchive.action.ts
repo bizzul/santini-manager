@@ -42,6 +42,8 @@ export async function bulkUnarchive(ids: number[]) {
             action: "bulk_unarchive",
           },
           user_id: userId,
+          // Con la RLS su "Action" una riga senza site_id viene rifiutata.
+          site_id: task.site_id,
         }))
       );
     }

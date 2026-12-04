@@ -31,6 +31,9 @@ export async function archiveItem(archived: boolean, id: number) {
           task: archiveTask.id,
         },
         user_id: userId,
+        // Con la RLS su "Action" una riga senza site_id viene rifiutata:
+        // lo spazio e' quello del progetto appena aggiornato.
+        site_id: archiveTask.site_id,
       });
 
     return revalidatePath("/projects");

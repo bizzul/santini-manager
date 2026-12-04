@@ -65,9 +65,12 @@ export async function archiveItem(
       user_id: userId,
     };
 
-    // Add site and organization info if available
-    if (siteId) {
-      actionData.site_id = siteId;
+    // Add site and organization info if available.
+    // Senza dominio lo spazio e' quello del progetto: con la RLS su "Action"
+    // una riga senza site_id viene rifiutata.
+    const actionSiteId = siteId ?? archiveTask.site_id;
+    if (actionSiteId) {
+      actionData.site_id = actionSiteId;
     }
     if (organizationId) {
       actionData.organization_id = organizationId;

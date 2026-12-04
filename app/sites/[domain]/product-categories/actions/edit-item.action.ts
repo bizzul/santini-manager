@@ -34,10 +34,11 @@ export async function editItem(
       updated_at: new Date().toISOString(),
     };
 
-    const { error: updateError } = await supabase
+    const { data: updatedRows, error: updateError } = await supabase
       .from("sellproduct_categories")
       .update(updateData)
-      .eq("id", id);
+      .eq("id", id)
+      .select("site_id");
 
     if (updateError) {
       logger.error("Error updating sell product category:", updateError);
@@ -54,6 +55,8 @@ export async function editItem(
             sellproduct_category_id: id,
           },
           user_id: userId,
+          // Con la RLS su "Action" una riga senza site_id viene rifiutata.
+          site_id: updatedRows?.[0]?.site_id ?? null,
         });
 
       if (actionError) {

@@ -81,6 +81,7 @@ describe('Projects - archiveItem', () => {
       type: 'task_update',
       data: { task: 1 },
       user_id: 'test-user-id',
+      site_id: mockTask.site_id,
     });
   });
 
@@ -122,6 +123,7 @@ describe('Projects - archiveItem', () => {
       type: 'task_update',
       data: { task: 1 },
       user_id: null,
+      site_id: mockTask.site_id,
     });
   });
 });
