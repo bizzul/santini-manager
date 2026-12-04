@@ -192,7 +192,11 @@ export async function POST(req: NextRequest) {
           data: {
             timetracking: timetracking.id,
           },
-          user_id: employeeId,
+          // Action.user_id punta a "User"."authId" (uuid): l'id numerico
+          // del collaboratore violava la chiave esterna e la riga si perdeva.
+          user_id: /^[0-9a-f-]{36}$/i.test(String(authUserId))
+            ? String(authUserId)
+            : null,
         };
 
         // Add site_id if available
