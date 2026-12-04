@@ -4373,18 +4373,18 @@ export const fetchVenditaDashboardData = cache(
 
         // Calculate pipeline trend (6 months)
         const monthNames = [
-            "Jan",
+            "Gen",
             "Feb",
             "Mar",
             "Apr",
-            "May",
-            "Jun",
-            "Jul",
-            "Aug",
-            "Sep",
-            "Oct",
+            "Mag",
+            "Giu",
+            "Lug",
+            "Ago",
+            "Set",
+            "Ott",
             "Nov",
-            "Dec",
+            "Dic",
         ];
 
         const pipelineTrendMap = new Map<

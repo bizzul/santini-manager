@@ -216,7 +216,7 @@ export default function OfferFollowUpDialog({
         variant: "destructive",
         title: "Data non valida",
         description:
-          "La data entro cui ricontattare il cliente non puo essere precedente alla data del contatto",
+          "La data entro cui ricontattare il cliente non può essere precedente alla data del contatto",
       });
       return;
     }

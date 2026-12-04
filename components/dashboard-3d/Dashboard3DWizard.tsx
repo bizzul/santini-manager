@@ -56,7 +56,7 @@ type Option<T extends string> = {
 const GOAL_OPTIONS: Array<Option<Dashboard3DAnswers["goal"]>> = [
   { value: "showroom", label: "Showroom", description: "Presentazione immersiva per clienti e visite." },
   { value: "production", label: "Produzione", description: "Vista operativa con focus su flussi e reparti." },
-  { value: "sales", label: "Vendite", description: "Dashboard scenografica per pipeline e priorita commerciali." },
+  { value: "sales", label: "Vendite", description: "Dashboard scenografica per pipeline e priorità commerciali." },
   { value: "client_project", label: "Progetto cliente", description: "Ambiente 3D dedicato a una commessa." },
   { value: "internal_demo", label: "Demo interna", description: "Spazio sperimentale per validare idee." },
 ];

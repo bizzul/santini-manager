@@ -56,7 +56,7 @@ export const DOCUMENT_TYPES: DocumentTypeConfig[] = [
     hasLineItems: true,
     hasNumber: true,
     showDiscount: false,
-    destinatarioLabel: "Utente:",
+    destinatarioLabel: "Cliente:",
     promptInstructions:
       "Redigi una fattura formale. Righe articolo senza sconto percentuale (sconto sempre null). Includi condizioni di pagamento se indicate. NON calcolare totali ne IVA.",
   },

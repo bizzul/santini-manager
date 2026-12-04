@@ -46,7 +46,7 @@ export function RigaCalcolo({ calcolo }: { calcolo?: CalcoloRiga | null }) {
     <div className="space-y-1.5">
       {calcolo.stato === "da_quotare" ? (
         <p className={`${OW.stopBox} font-semibold`}>
-          Posizione non quotata dal motore: prezzo a zero finche&apos; non viene
+          Posizione non quotata dal motore: prezzo a zero finché non viene
           inserito a mano.
         </p>
       ) : null}
@@ -68,7 +68,7 @@ export function RigaCalcolo({ calcolo }: { calcolo?: CalcoloRiga | null }) {
       {breakdown ? (
         <details className="overflow-hidden rounded-[7px] border border-[var(--ow-border)] bg-[var(--ow-mono-bg)] px-2.5 py-1.5">
           <summary className="cursor-pointer text-[11px] text-[var(--ow-text-3)]">
-            Come e&apos; stato calcolato
+            Come è stato calcolato
           </summary>
           <div className="mt-1 space-y-0.5 font-mono text-[11px] text-[var(--ow-text)]">
             {breakdown.prezzoBase != null ? (

@@ -217,8 +217,8 @@ export default function SettingsOverviewCards({
     },
     {
       key: "theme",
-      title: "Colori & modalita",
-      description: "Definisci palette e modalita light/dark/adaptive per il sito.",
+      title: "Colori & modalità",
+      description: "Definisci palette e modalità light/dark/adaptive per il sito.",
       guideKey: "theme",
       icon: Palette,
       badge: "Tema e contrasti",

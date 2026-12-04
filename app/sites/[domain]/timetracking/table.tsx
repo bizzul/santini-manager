@@ -794,7 +794,7 @@ function QuickCreateTimetrackingRow({
 
             <div
               role="tablist"
-              aria-label="Tipo attivita"
+              aria-label="Tipo attività"
               className="ml-auto inline-flex items-center rounded-md border border-border/60 bg-background/50 p-0.5"
             >
               <button
@@ -936,8 +936,8 @@ function QuickCreateTimetrackingRow({
                 }
                 disabled={isSubmitting}
               >
-                <SelectTrigger className={inputCls} aria-label="Attivita interna">
-                  <SelectValue placeholder="Seleziona attivita interna" />
+                <SelectTrigger className={inputCls} aria-label="Attività interna">
+                  <SelectValue placeholder="Seleziona attività interna" />
                 </SelectTrigger>
                 <SelectContent>
                   {internalActivities.map((activity) => (

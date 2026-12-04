@@ -32,7 +32,7 @@ function MobilePage({ data }: { data: Product }) {
   const updateQuantity = async (newQuantity: number) => {
     try {
       if (!newQuantity) {
-        toast({ description: "Imposta una quantita corretta." });
+        toast({ description: "Imposta una quantità corretta." });
         return;
       }
 
@@ -66,7 +66,7 @@ function MobilePage({ data }: { data: Product }) {
 
   return (
     <MobileWorkflowLayout
-      title="Modifica quantita"
+      title="Modifica quantità"
       subtitle={data.name || "Prodotto selezionato"}
       footer={
         <div className="flex justify-end">
@@ -121,7 +121,7 @@ function MobilePage({ data }: { data: Product }) {
         </section>
 
         <section className="rounded-xl border bg-card p-4 text-card-foreground shadow-sm">
-          <p className="mb-2 text-sm text-muted-foreground">Nuova quantita</p>
+          <p className="mb-2 text-sm text-muted-foreground">Nuova quantità</p>
           <Input
             value={tempQuantity}
             type="number"

@@ -73,19 +73,19 @@ export type PipelinePoint = {
   isPartial: boolean;
 };
 
-const MONTH_LABELS_EN = [
-  "Jan",
+const MONTH_LABELS_IT = [
+  "Gen",
   "Feb",
   "Mar",
   "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
+  "Mag",
+  "Giu",
+  "Lug",
+  "Ago",
+  "Set",
+  "Ott",
   "Nov",
-  "Dec",
+  "Dic",
 ];
 
 export function normalizeWorkflowLabel(value: unknown): string {
@@ -406,7 +406,7 @@ export function isCurrentCalendarMonthPartial(now: Date = new Date()): boolean {
 }
 
 export function pipelineMonthKey(date: Date): string {
-  return `${MONTH_LABELS_EN[date.getMonth()]} ${String(date.getFullYear()).slice(-2)}`;
+  return `${MONTH_LABELS_IT[date.getMonth()]} ${String(date.getFullYear()).slice(-2)}`;
 }
 
 export function buildPipelineSeries(params: {

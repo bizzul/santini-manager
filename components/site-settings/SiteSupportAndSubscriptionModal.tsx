@@ -233,7 +233,7 @@ export default function SiteSupportAndSubscriptionModal({
 
     const compiled = `${supportReason}\n${analysisNotes}`.trim();
     if (compiled.length < 20) {
-      toast.error("Aggiungi piu dettagli per una diagnosi efficace.");
+      toast.error("Aggiungi più dettagli per una diagnosi efficace.");
       return;
     }
 
@@ -635,7 +635,7 @@ export default function SiteSupportAndSubscriptionModal({
                     </div>
                     <p className="text-sm text-white/90">
                       {triageResult.route === "autonomo" &&
-                        "AssistBot puo gestire la richiesta in autonomia."}
+                        "AssistBot può gestire la richiesta in autonomia."}
                       {triageResult.route === "agente_interno" &&
                         "La richiesta viene inoltrata ad agente tecnico interno."}
                       {triageResult.route === "operatore_umano" &&

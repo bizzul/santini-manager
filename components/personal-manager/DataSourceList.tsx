@@ -32,7 +32,7 @@ export function DataSourceList({ sources }: { sources: PmDataSource[] }) {
         setState((prev) => ({ ...prev, [id]: !next }));
         toast({
           title: "Errore",
-          description: err instanceof Error ? err.message : "Riprova piu' tardi",
+          description: err instanceof Error ? err.message : "Riprova più tardi",
           variant: "destructive",
         });
       }

@@ -117,6 +117,18 @@ import { isArchivedSellCategoryName } from "@/lib/sell-product-active";
 import { cn } from "@/lib/utils";
 import { FattureOutSummaryPrintButton } from "./FattureOutSummaryPrintButton";
 
+/** Totali colonna in migliaia con separatore svizzero: 1525180 -> "1'525.18 K". */
+function formatThousandsK(value: string | number): string {
+  const n = Number.parseFloat(String(value));
+  const k = Number.isFinite(n) ? n / 1000 : 0;
+  // Formattazione manuale: toLocaleString("de-CH") usa apostrofi diversi tra
+  // server e browser e causerebbe un errore di idratazione.
+  const [intPart, decPart] = Math.abs(k).toFixed(2).split(".");
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, "'");
+  return `${k < 0 ? "-" : ""}${grouped}.${decPart} K`;
+}
+
+
 const normalizeCardFieldConfig = (
   rawConfig: unknown
 ): CardFieldConfig => {
@@ -671,7 +683,7 @@ const Column = ({
               {renderStat("Offerte", totalOffers)}
               {renderStat(
                 "Valore",
-                `${(parseFloat(totalColumn) / 1000).toFixed(2)} K`
+                formatThousandsK(totalColumn)
               )}
             </>
           ) : (
@@ -786,11 +798,11 @@ const Column = ({
               {renderStat("Posizioni", totalPositions)}
               {renderStat(
                 "V. attuale",
-                `${(parseFloat(totalValue) / 1000).toFixed(2)} K`
+                formatThousandsK(totalValue)
               )}
               {renderStat(
                 "V. totale",
-                `${(parseFloat(totalColumn) / 1000).toFixed(2)} K`
+                formatThousandsK(totalColumn)
               )}
             </>
           )}
@@ -1772,9 +1784,9 @@ function KanbanBoardInner({
                 </div>
 
                 <div className="dashboard-panel-inner mt-3 px-3 py-3">
-                  <div className="flex items-start gap-4">
+                  <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
                   {safeCategories.length > 0 ? (
-                    <div className="flex min-w-0 flex-1 items-start gap-3 pr-2">
+                    <div className="flex min-w-[240px] flex-1 items-start gap-3 pr-2">
                       <span className="shrink-0 rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                         Categoria
                       </span>
@@ -1834,7 +1846,7 @@ function KanbanBoardInner({
                     <div className="text-sm text-muted-foreground">Categorie non configurate</div>
                   )}
 
-                  <div className="ml-auto flex shrink-0 items-center gap-2">
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                     <Select value={sortMode} onValueChange={handleSortModeChange}>
                       <SelectTrigger
                         className={cn(
@@ -1903,7 +1915,7 @@ function KanbanBoardInner({
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {mode === "normal"
-                            ? "Campi mostrati quando la card e' aperta."
+                            ? "Campi mostrati quando la card è aperta."
                             : "Campi mostrati nella card compatta."}
                         </p>
                       </div>

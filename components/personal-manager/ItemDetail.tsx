@@ -66,7 +66,7 @@ export function ItemDetail({ item, snapshots, canEdit, projection }: ItemDetailP
       } catch (err) {
         toast({
           title: "Errore",
-          description: err instanceof Error ? err.message : "Riprova piu' tardi",
+          description: err instanceof Error ? err.message : "Riprova più tardi",
           variant: "destructive",
         });
       }
@@ -81,7 +81,7 @@ export function ItemDetail({ item, snapshots, canEdit, projection }: ItemDetailP
       } catch (err) {
         toast({
           title: "Errore",
-          description: err instanceof Error ? err.message : "Riprova piu' tardi",
+          description: err instanceof Error ? err.message : "Riprova più tardi",
           variant: "destructive",
         });
       }
@@ -142,7 +142,7 @@ export function ItemDetail({ item, snapshots, canEdit, projection }: ItemDetailP
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Priorita&apos;</Label>
+              <Label>Priorità</Label>
               <Select value={priority} onValueChange={setPriority}>
                 <SelectTrigger>
                   <SelectValue />

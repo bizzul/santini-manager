@@ -46,7 +46,7 @@ export function ItemCard({ item, showArea = false, canEdit = false }: ItemCardPr
       } catch (err) {
         toast({
           title: "Errore",
-          description: err instanceof Error ? err.message : "Riprova piu' tardi",
+          description: err instanceof Error ? err.message : "Riprova più tardi",
           variant: "destructive",
         });
       }

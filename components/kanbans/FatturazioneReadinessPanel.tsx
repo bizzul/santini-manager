@@ -296,7 +296,7 @@ export function FatturazioneReadinessPanel({
       await patchReadiness({ action: "confirm" });
       toast({
         title: "Pronto per fatturazione",
-        description: "La card e ora verde. L'amministrazione puo inviare la fattura.",
+        description: "La card è ora verde. L'amministrazione può inviare la fattura.",
       });
       await load();
       onChanged?.();

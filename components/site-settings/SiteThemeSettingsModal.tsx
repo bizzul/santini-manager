@@ -30,7 +30,7 @@ export default function SiteThemeSettingsModal({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[980px]">
         <DialogHeader>
-          <DialogTitle>Colori e modalita</DialogTitle>
+          <DialogTitle>Colori e modalità</DialogTitle>
           <DialogDescription>
             Configura colori menu, schermate e modalita tema per questo sito.
           </DialogDescription>

@@ -145,7 +145,7 @@ export default function OfferCreateClient({
           </Badge>
           <p className="flex-1 text-sm text-foreground">
             Stai completando la bozza <strong>{draftTask.unique_code}</strong>.
-            {draftTask.clientId && " Cliente e prodotti sono gia pre-selezionati."}
+            {draftTask.clientId && " Cliente e prodotti sono già pre-selezionati."}
           </p>
         </div>
       )}

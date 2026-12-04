@@ -61,7 +61,7 @@ export function ScoreDial({ area, accent, current, canEdit }: ScoreDialProps) {
                 toast({
                   title: "Errore",
                   description:
-                    err instanceof Error ? err.message : "Riprova piu' tardi",
+                    err instanceof Error ? err.message : "Riprova più tardi",
                   variant: "destructive",
                 });
               }

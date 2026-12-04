@@ -86,7 +86,7 @@ export function CategorieSelector({
       </div>
       <p className={OW.cardHint}>
         Ogni categoria porta al passo successivo le sue posizioni ricorrenti,
-        gia&apos; scritte. Restano da compilare misure e quantita&apos;.
+        già scritte. Restano da compilare misure e quantità.
       </p>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {templates.map((t) => {

@@ -253,7 +253,7 @@ export function RigheEditor({ form, domain, showDiscount }: RigheEditorProps) {
             ) : null}
             <span className="min-w-0">
               {riepilogo.bloccanti > 0
-                ? "Una o piu' posizioni non sono state quotate dal motore: vanno risolte o confermate a mano prima dell'invio."
+                ? "Una o più posizioni non sono state quotate dal motore: vanno risolte o confermate a mano prima dell'invio."
                 : "Controlla gli avvisi sulle posizioni prima di generare il PDF."}
             </span>
           </div>

@@ -963,7 +963,7 @@ function GridReports({
 
               <ReportField
                 label="Mese"
-                hint="Seleziona uno o piu mesi dello stesso anno."
+                hint="Seleziona uno o più mesi dello stesso anno."
               >
                 <ReportMultiSelect
                   options={timeReportMonths}
@@ -973,7 +973,7 @@ function GridReports({
                       [...values].sort((a, b) => Number(a) - Number(b)),
                     )
                   }
-                  placeholder="Seleziona uno o piu mesi"
+                  placeholder="Seleziona uno o più mesi"
                   emptyMessage="Nessun mese disponibile."
                 />
               </ReportField>
@@ -1116,7 +1116,7 @@ function GridReports({
 
         <ReportCard
           title="Consuntivo"
-          description="Scarica il consuntivo di uno o piu progetti con somma automatica di costi, ricavi, margine e ore."
+          description="Scarica il consuntivo di uno o più progetti con somma automatica di costi, ricavi, margine e ore."
           formats={["Excel", "PDF"]}
           footer={
             <Button
@@ -1134,7 +1134,7 @@ function GridReports({
                 options={taskOptions}
                 value={selectedConsuntivoTaskIds}
                 onValueChange={setSelectedConsuntivoTaskIds}
-                placeholder="Seleziona uno o piu progetti"
+                placeholder="Seleziona uno o più progetti"
                 emptyMessage="Nessun progetto disponibile."
               />
             </ReportField>

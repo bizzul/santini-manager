@@ -643,7 +643,7 @@ export function GlobalVoiceAssistant() {
         try {
             // Con un'azione specifica selezionata in Step 1, la registrazione va
             // trattata come un unico comando: niente concatenazione "poi crea... poi
-            // sposta...", che resta disponibile solo in modalita' "Non so, decidi tu".
+            // sposta...", che resta disponibile solo in modalità "Non so, decidi tu".
             const commandSegments = isPinnedIntent
                 ? [transcriptForAnalysis]
                 : splitVoiceCommandTranscript(transcriptForAnalysis);
@@ -697,7 +697,7 @@ export function GlobalVoiceAssistant() {
                         : "Non sono riuscito a interpretare questa azione.",
                     clarification: {
                         question:
-                            "Puoi riformulare questa parte della registrazione in modo piu' preciso?",
+                            "Puoi riformulare questa parte della registrazione in modo più preciso?",
                     },
                     operation: null,
                 } satisfies PlannedCommand;
@@ -1140,7 +1140,7 @@ export function GlobalVoiceAssistant() {
                                             {currentScreen.description}
                                         </p>
                                         <p className="mt-2 text-muted-foreground">
-                                            Puoi anche concatenare piu&apos; azioni nella stessa
+                                            Puoi anche concatenare più azioni nella stessa
                                             registrazione, per esempio usando &quot;poi
                                             crea...&quot; o &quot;poi sposta...&quot;.
                                         </p>

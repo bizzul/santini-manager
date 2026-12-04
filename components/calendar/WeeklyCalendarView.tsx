@@ -133,7 +133,7 @@ export function WeeklyCalendarView({
   slotStartHour = DEFAULT_SLOT_START_HOUR,
   slotEndHour = DEFAULT_SLOT_END_HOUR,
   slotMinutes = DEFAULT_SLOT_MINUTES,
-  emptyStateTitle = "Nessuna attivita pianificata",
+  emptyStateTitle = "Nessuna attività pianificata",
   emptyStateDescription = "Prova a cambiare settimana o a regolare i filtri.",
   showFiltersBar = true,
   compactSummaryPanel = false,
@@ -408,7 +408,7 @@ export function CalendarFiltersBar({
             options={options.statuses}
           />
           <CalendarSelect
-            label="Tipologia attivita"
+            label="Tipologia attività"
             value={filters.activityType}
             onValueChange={(value) =>
               onFiltersChange({ ...filters, activityType: value })
@@ -440,7 +440,7 @@ export function CalendarFiltersBar({
                 disabled={!currentUserId}
               />
               <div className="space-y-0.5">
-                <p className="text-sm font-medium">Solo mie attivita</p>
+                <p className="text-sm font-medium">Solo mie attività</p>
                 <p className="text-xs text-muted-foreground">
                   Filtra sugli elementi assegnati a me
                 </p>
@@ -598,7 +598,7 @@ export function CalendarTimeGrid({
                       dayIndexInWeek === 0 && week.weekIndex > 0 && "border-l-2 border-l-border",
                       isFutureWeek && "opacity-70"
                     )}
-                    title="Apri giornata in modalita estesa"
+                    title="Apri giornata in modalità estesa"
                   >
                     <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
                       {format(day, "EEEEEE", { locale: it })}

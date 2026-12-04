@@ -12,7 +12,9 @@ interface KPICardsProps {
   domain: string;
 }
 
-function formatCurrency(value: number): string {
+function formatCurrency(raw: number | null | undefined): string {
+  // I totali possono arrivare null dal server: niente "toFixed" su null.
+  const value = Number.isFinite(Number(raw)) ? Number(raw) : 0;
   if (value >= 1000000) {
     return `CHF ${(value / 1000000).toFixed(1)}M`;
   } else if (value >= 1000) {
@@ -89,18 +91,20 @@ function SubMetric({
           borderColor: "rgba(74, 222, 128, 0.7)",
         }
       : undefined;
-  const base = `rounded-lg border p-3 flex flex-col min-h-[96px] ${
+  const base = `min-w-0 rounded-lg border p-3 flex flex-col min-h-[96px] ${
     toneStyle ? "" : "bg-foreground/[0.10] border-foreground/40"
   }`;
   const inner = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-base font-semibold text-foreground">{label}</p>
-        <span className="rounded-md border border-foreground/40 px-2 py-0.5 text-base font-semibold leading-none text-foreground">
+        <p className="min-w-0 truncate text-sm font-semibold text-foreground 2xl:text-base" title={label}>
+          {label}
+        </p>
+        <span className="shrink-0 rounded-md border border-foreground/40 px-2 py-0.5 text-sm font-semibold leading-none text-foreground 2xl:text-base">
           {count}
         </span>
       </div>
-      <p className="mt-auto pt-2 text-center text-xl font-bold text-foreground">
+      <p className="mt-auto truncate pt-2 text-center text-lg font-bold text-foreground 2xl:text-xl">
         {formatCurrency(value)}
       </p>
     </>
@@ -136,7 +140,7 @@ export default function KPICards({ data, domain }: KPICardsProps) {
       : null;
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       {/* Offerte */}
       <CardShell href={kanbanHref(links.offers)}>
         <CardHeader

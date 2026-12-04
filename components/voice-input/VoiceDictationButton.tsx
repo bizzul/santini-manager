@@ -196,7 +196,7 @@ export function VoiceDictationButton({
 
           if (blob.size > WHISPER_SAFE_MAX_FILE_BYTES) {
             throw new Error(
-              "Il file audio supera il limite di 25 MB di Whisper. Registra un audio piu' breve.",
+              "Il file audio supera il limite di 25 MB di Whisper. Registra un audio più breve.",
             );
           }
 

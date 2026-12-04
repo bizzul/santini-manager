@@ -182,15 +182,15 @@ describe("pipeline series current month", () => {
     expect(points.map((p) => p.month)).toEqual([
       "Mar 26",
       "Apr 26",
-      "May 26",
-      "Jun 26",
-      "Jul 26",
-      "Aug 26",
+      "Mag 26",
+      "Giu 26",
+      "Lug 26",
+      "Ago 26",
     ]);
-    const july = points.find((p) => p.month === "Jul 26")!;
-    const august = points.find((p) => p.month === "Aug 26")!;
-    expect(july).toEqual({ month: "Jul 26", value: 100, isPartial: false });
-    expect(august).toEqual({ month: "Aug 26", value: 50, isPartial: true });
+    const july = points.find((p) => p.month === "Lug 26")!;
+    const august = points.find((p) => p.month === "Ago 26")!;
+    expect(july).toEqual({ month: "Lug 26", value: 100, isPartial: false });
+    expect(august).toEqual({ month: "Ago 26", value: 50, isPartial: true });
   });
 
   it("does not mark the last calendar day as partial", () => {

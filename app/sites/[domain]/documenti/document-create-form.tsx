@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -244,13 +244,9 @@ export function DocumentCreateForm({
       setSelectedEntityId("");
       return;
     }
-    if (mode === "cliente" && clients.length > 0) {
-      handleEntityChange(String(clients[0].id));
-      return;
-    }
-    if (mode === "fornitore" && suppliers.length > 0) {
-      handleEntityChange(String(suppliers[0].id));
-    }
+    // Nessuna preselezione: il destinatario lo sceglie l'utente, per non
+    // intestare un documento al primo cliente o fornitore dell'elenco.
+    setSelectedEntityId("");
   };
 
   const showOfferPicker =
@@ -272,15 +268,6 @@ export function DocumentCreateForm({
       handleEntityChange(String(offer.clientId));
     }
   };
-
-  useEffect(() => {
-    if (destMode !== "cliente" || selectedEntityId || clients.length === 0) {
-      return;
-    }
-    const id = String(clients[0].id);
-    setSelectedEntityId(id);
-    applyCliente(id);
-  }, [destMode, selectedEntityId, clients, applyCliente]);
 
 
 

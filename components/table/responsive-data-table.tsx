@@ -1,5 +1,6 @@
 "use client";
 
+import { isValidElement } from "react";
 import { flexRender, type Table as TanstackTable } from "@tanstack/react-table";
 import { cn } from "@/lib/utils";
 import {
@@ -20,13 +21,42 @@ const HIDDEN_ON_MOBILE = new Set([
   "logo",
 ]);
 
+/** "nome_oggetto" -> "Nome oggetto": mai mostrare l'id tecnico della colonna. */
+function humanizeColumnId(columnId: string) {
+  const words = columnId
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .toLowerCase();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
+}
+
 function headerLabel<TData>(table: TanstackTable<TData>, columnId: string) {
   const column = table.getColumn(columnId);
-  const header = column?.columnDef.header;
-  if (typeof header === "string") return header;
   if (columnId === "actions") return "Azioni";
   if (columnId === "select") return "";
-  return columnId;
+  const meta = column?.columnDef.meta as { label?: unknown } | undefined;
+  if (typeof meta?.label === "string") return meta.label;
+  const header = column?.columnDef.header;
+  if (typeof header === "string") return header;
+  // Le intestazioni ordinabili sono funzioni che restituiscono
+  // <DataTableColumnHeader title="..." />: usa quel titolo come etichetta.
+  if (typeof header === "function" && column) {
+    try {
+      const element = (header as (ctx: unknown) => unknown)({
+        column,
+        table,
+        header: undefined,
+      });
+      if (isValidElement(element)) {
+        const title = (element.props as { title?: unknown }).title;
+        if (typeof title === "string" && title.trim()) return title;
+      }
+    } catch {
+      // intestazione non valutabile fuori dal render: si usa il fallback
+    }
+  }
+  return humanizeColumnId(columnId);
 }
 
 type MobileTableCardsProps<TData> = {

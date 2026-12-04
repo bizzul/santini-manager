@@ -392,8 +392,8 @@ export function OffertaWizard({
         <Form {...form}>
         <div className="space-y-5">
           <div className={OW.banner}>
-            Le posizioni delle categorie scelte sono gia&apos; qui con il loro
-            testo descrittivo: tocca solo misure e quantita&apos;.{" "}
+            Le posizioni delle categorie scelte sono già qui con il loro
+            testo descrittivo: tocca solo misure e quantità.{" "}
             <strong className="text-[var(--ow-text)]">
               Lascia il prezzo vuoto
             </strong>{" "}

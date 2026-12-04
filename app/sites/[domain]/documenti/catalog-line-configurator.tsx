@@ -495,7 +495,7 @@ export function CatalogLineConfigurator({
                 {modalita ? (
                   <Badge variant="secondary">{modalita}</Badge>
                 ) : (
-                  <Badge variant="warning">no modalita</Badge>
+                  <Badge variant="warning">no modalità</Badge>
                 )}
                 <Button
                   type="button"
@@ -681,7 +681,7 @@ export function CatalogLineConfigurator({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs">Quantita</Label>
+                <Label className="text-xs">Quantità</Label>
                 <Input
                   type="number"
                   min="1"

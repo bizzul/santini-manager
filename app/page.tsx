@@ -64,7 +64,7 @@ export default function Home() {
                 La soluzione completa per la gestione aziendale moderna
               </p>
 
-              <p>Esplora le funzionalita</p>
+              <p>Esplora le funzionalità</p>
             </div>
 
             {/* Features Grid */}

@@ -91,7 +91,7 @@ export function TemplateCategoriaPicker({
           <DialogTitle>Categorie da offrire</DialogTitle>
           <DialogDescription>
             Ogni categoria porta nel documento le sue righe base. Restano da
-            compilare misure e quantita&apos;.
+            compilare misure e quantità.
           </DialogDescription>
         </DialogHeader>
 

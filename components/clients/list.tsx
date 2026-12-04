@@ -80,7 +80,7 @@ export const List: FC<Props> = ({
             <th className="pl-2 font-semibold ">Nome</th>
             <th className="pl-2 font-semibold ">Indirizzo</th>
             <th className="pl-2 font-semibold">CAP</th>
-            <th className="pl-2 font-semibold">Citta</th>
+            <th className="pl-2 font-semibold">Città</th>
             <th className="pl-2 font-semibold">Telefono</th>
             <th className="pl-2 font-semibold">Azioni</th>
           </tr>

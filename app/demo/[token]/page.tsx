@@ -91,11 +91,11 @@ export default async function DemoLandingPage({
                                 ) : (
                                     <div className="inline-flex rounded-full border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
                                         {landing.availability === "expired" &&
-                                            "Questa demo e' scaduta."}
+                                            "Questa demo è scaduta."}
                                         {landing.availability === "revoked" &&
-                                            "L'accesso demo e' stato revocato."}
+                                            "L'accesso demo è stato revocato."}
                                         {landing.availability === "used" &&
-                                            "Questo link demo e' gia' stato utilizzato."}
+                                            "Questo link demo è già stato utilizzato."}
                                         {landing.availability === "invalid" &&
                                             "Link demo non valido."}
                                     </div>

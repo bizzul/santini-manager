@@ -122,7 +122,7 @@ export function CreateDemoForm({
         setValue("tokenPolicy", tokenPolicy);
         setValue(
             "currentProcessIssues",
-            "Richieste offerta, listini e disponibilita fornitori sono distribuiti su troppi strumenti diversi.",
+            "Richieste offerta, listini e disponibilità fornitori sono distribuiti su troppi strumenti diversi.",
         );
         setValue(
             "salesNotes",
@@ -138,13 +138,13 @@ export function CreateDemoForm({
         );
         setValue(
             "introNarrative",
-            "Questa demo e' stata compilata automaticamente per simulare il provisioning end-to-end di Speedywood e un prospect realistico nel settore legno.",
+            "Questa demo è stata compilata automaticamente per simulare il provisioning end-to-end di Speedywood e un prospect realistico nel settore legno.",
         );
         setValue("ctaLabel", "Apri demo Speedywood");
         setValue(
             "painPoints",
             [
-                "Preventivi e disponibilita su canali diversi",
+                "Preventivi e disponibilità su canali diversi",
                 "Lead time fornitori poco visibili fin dal primo contatto",
                 "Magazzino e ordini non sincronizzati su essenze e pannelli",
             ].join("\n"),
@@ -230,8 +230,8 @@ export function CreateDemoForm({
                                 </label>
                                 <Input value="full_suite_speedywood" readOnly disabled />
                                 <p className="text-xs leading-5 text-white/60">
-                                    E&apos; la base tecnica e narrativa della demo. Questa configurazione
-                                    usa `full_suite_speedywood`, cioe&apos; la verticale dedicata alla
+                                    È la base tecnica e narrativa della demo. Questa configurazione
+                                    usa `full_suite_speedywood`, cioè la verticale dedicata alla
                                     rivendita di prodotti in legno e semilavorati.
                                 </p>
                             </div>
@@ -264,7 +264,7 @@ export function CreateDemoForm({
                                 <p className="text-xs leading-5 text-white/60">
                                     Definisce il taglio della demo. `full_suite` mostra un flusso
                                     completo, mentre scenari come `commerciale` o `operations`
-                                    servono per demo piu&apos; focalizzate.
+                                    servono per demo più focalizzate.
                                 </p>
                             </div>
                             <div className="space-y-2">
@@ -299,7 +299,7 @@ export function CreateDemoForm({
                                 <p className="text-xs leading-5 text-white/60">
                                     Dice quanto deve essere ricco il seed della demo. `low` per una
                                     prova veloce, `medium` per l&apos;uso standard, `high` quando vuoi
-                                    piu&apos; dati da esplorare in dashboard e liste.
+                                    più dati da esplorare in dashboard e liste.
                                 </p>
                             </div>
                             <div className="space-y-2">
@@ -315,8 +315,8 @@ export function CreateDemoForm({
                                     <option value="single_use">Single use</option>
                                 </select>
                                 <p className="text-xs leading-5 text-white/60">
-                                    `multi_use` permette al cliente di rientrare piu&apos; volte con lo
-                                    stesso QR. `single_use` e&apos; utile solo per accessi usa-e-getta o
+                                    `multi_use` permette al cliente di rientrare più volte con lo
+                                    stesso QR. `single_use` è utile solo per accessi usa-e-getta o
                                     controllati.
                                 </p>
                             </div>

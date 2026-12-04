@@ -226,10 +226,10 @@ export default function SiteThemeColorsConfigurator({
             }
           >
             {mode === "light"
-              ? "Modalita light"
+              ? "Modalità light"
               : mode === "dark"
-              ? "Modalita dark"
-              : "Modalita adaptive"}
+              ? "Modalità dark"
+              : "Modalità adaptive"}
           </Button>
         ))}
       </div>

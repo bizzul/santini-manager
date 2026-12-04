@@ -20,10 +20,10 @@ export default async function TodayPage() {
 
   return (
     <div>
-      <CategoryChips items={[{ label: "Trasversale · priorita' del giorno" }]} />
+      <CategoryChips items={[{ label: "Trasversale · priorità del giorno" }]} />
       <PmScreenHeader
         title="Today"
-        subtitle="I tuoi dati fondamentali per priorita'"
+        subtitle="I tuoi dati fondamentali per priorità"
       />
 
       <div className="space-y-2">
