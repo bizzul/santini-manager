@@ -1823,7 +1823,7 @@ export const fetchReportsData = cache(async (siteId: string) => {
         `
                     *,
                     column:kanbanColumnId(*),
-                    kanban:kanbanId(id, title, name),
+                    kanban:kanbanId(id, title),
                     Client:clientId(id, businessName, individualFirstName, individualLastName),
                     SellProduct:sellProductId(id, name, type, category:category_id(id, name))
                 `,
@@ -1832,7 +1832,7 @@ export const fetchReportsData = cache(async (siteId: string) => {
       .eq("archived", false),
     supabase
       .from("inventory_categories")
-      .select("id, name, description, color")
+      .select("id, name, description")
       .eq("site_id", siteId)
       .order("name", { ascending: true }),
     supabase
@@ -1847,7 +1847,7 @@ export const fetchReportsData = cache(async (siteId: string) => {
     supabase.from("user_sites").select("user_id").eq("site_id", siteId),
     supabase
       .from("Kanban")
-      .select("id, title, name, identifier, is_work_kanban, is_offer_kanban")
+      .select("id, title, identifier, is_work_kanban, is_offer_kanban")
       .eq("site_id", siteId)
       .order("title", { ascending: true }),
   ]);

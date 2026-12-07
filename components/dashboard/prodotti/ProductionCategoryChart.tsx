@@ -10,6 +10,7 @@ import {
 } from "@/lib/charts/theme";
 import { ProductsDashboardStats } from "@/lib/server-data";
 import { useParams } from "next/navigation";
+import { zeroSafeAxisMax } from "@/lib/chart-axis";
 
 const ReactApexChart = dynamic(() => import("react-apexcharts"), {
   ssr: false,
@@ -84,6 +85,7 @@ export default function ProductionCategoryChart({
       colors: ["transparent"],
     },
     xaxis: {
+      max: zeroSafeAxisMax(topCategories.map((d) => d.elements)),
       categories: topCategories.map((d) => d.category),
       labels: {
         style: {

@@ -9,6 +9,7 @@ import {
   getChartGridColor,
 } from "@/lib/charts/theme";
 import { InterniDashboardStats } from "@/lib/server-data";
+import { zeroSafeAxisMax } from "@/lib/chart-axis";
 
 const ReactApexChart = dynamic(() => import("react-apexcharts"), {
   ssr: false,
@@ -103,6 +104,7 @@ export default function TrendOreInterneChart({
         formatter: (value) => `${Math.round(value)}h`,
       },
       min: 0,
+      max: zeroSafeAxisMax(data.map((d) => d.oreInterne)),
     },
     grid: {
       show: true,

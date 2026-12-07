@@ -11,6 +11,7 @@ import {
 import { InterniDashboardStats } from "@/lib/server-data";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { zeroSafeAxisMax } from "@/lib/chart-axis";
 
 const ReactApexChart = dynamic(() => import("react-apexcharts"), {
   ssr: false,
@@ -92,6 +93,7 @@ export default function OreInterneChart({ data }: OreInterneChartProps) {
       colors: ["transparent"],
     },
     xaxis: {
+      max: zeroSafeAxisMax(data.map((d) => d.ore)),
       categories: data.map((d) => d.categoria),
       labels: {
         style: {

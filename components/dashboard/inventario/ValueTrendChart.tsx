@@ -9,6 +9,7 @@ import {
   getChartGridColor,
 } from "@/lib/charts/theme";
 import { InventoryDashboardStats } from "@/lib/server-data";
+import { zeroSafeAxisMax } from "@/lib/chart-axis";
 
 const ReactApexChart = dynamic(() => import("react-apexcharts"), {
   ssr: false,
@@ -101,6 +102,7 @@ export default function ValueTrendChart({ data }: ValueTrendChartProps) {
         formatter: (value) => Math.round(value).toString(),
       },
       min: 0,
+      max: zeroSafeAxisMax(data.map((d) => d.movementCount)),
     },
     grid: {
       show: true,
