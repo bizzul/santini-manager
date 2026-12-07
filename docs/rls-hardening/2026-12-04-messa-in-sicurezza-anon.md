@@ -203,3 +203,30 @@ Le versioni nello storico Supabase portano la data di applicazione
   registrazione ore, presenze, magazzino).
 - 24 h di osservazione dei log (`42501`, `403`) prima dell'ondata B.
 - Passare `site_id` nei quattro inserimenti in `Action` elencati in §7.
+
+## 9. Ondata B applicata (07.12.2026, 08:43)
+
+Con conferma esplicita di Matteo, dopo una prova a secco in transazione
+annullata. Registrate sul DB come `rls_b_figlie` e `rls_b_taskhistory`
+(file `20260923094000_rls_b_figlie.sql`, `20260923094100_rls_b_taskhistory.sql`).
+
+RLS attiva su `KanbanColumn`, `TaskSupplier`, `File`, `TaskHistory`,
+`_RolesToTimetracking`, `_RolesToUser`, `ClientAddress`, `PackingItem`,
+`Qc_item`, `Checklist_item` (solo superadmin; tabella vuota). Ogni riga eredita
+lo spazio dalla riga madre.
+
+| Tabella | Utente Santini / atteso | Utente Estrella | Superadmin / totale |
+|---|---|---|---|
+| `KanbanColumn` | 59 / 59 | 62 (solo propri) | 461 / 461 |
+| `TaskSupplier` | 86 / 86 | 0 | 93 / 93 |
+| `File` | 388 / 388 | 4 (file senza collegamento) | 415 / 415 |
+| `TaskHistory` | 6 661 / 6 661 | 106 (solo propri) | 8 614 / 8 614 |
+| `_RolesToTimetracking` | 2 614 / 2 614 | 0 | 2 616 / 2 616 |
+| `_RolesToUser` | 78 | 0 | 100 / 100 |
+
+Prova a secco come utente Santini: insert in `TaskSupplier` e `TaskHistory`
+riusciti, update delle colonne della propria Kanban riuscito. App ricaricata
+(Offerte, AVOR, Progetti, Ore, Documenti, Collaboratori) senza richieste fallite.
+
+Resta l'ondata C (`User`, `sites`, `organizations`, appartenenze, ruoli, audit):
+tocca login, inviti e selezione dello spazio, va preparata con D-6.
