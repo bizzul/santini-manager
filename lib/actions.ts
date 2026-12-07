@@ -346,7 +346,9 @@ export async function completeSignupProfile(input: {
     return { success: false, message: `Errore nell'aggiornamento del profilo: ${error.message}` };
   }
   if (!data || data.length === 0) {
-    return { success: false, message: "Profilo utente non trovato. Contatta l'amministratore." };
+    // Come prima della modifica: il profilo mancante non blocca l'impostazione
+    // della password (la riga "User" viene creata al momento dell'invito).
+    logger.warn("completeSignupProfile: nessuna riga User per", user.id);
   }
 
   return { success: true, authId: user.id };
