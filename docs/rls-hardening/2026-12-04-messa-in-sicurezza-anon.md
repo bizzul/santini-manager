@@ -255,3 +255,31 @@ tocca login, inviti e selezione dello spazio, va preparata con D-6.
   Scrittura: un utente modifica il proprio profilo ma non quello dell'admin ne'
   lo spazio; l'admin Santini modifica lo spazio e il profilo di un collega.
   Migration in 1,1 s; letture sotto 35 ms per utente.
+
+## 11. Ondata C applicata (07.12.2026, 09:16–09:29)
+
+Applicate le 4 migration dell'ondata C. La quarta
+(`rls_c_user_sites_organizations`) e' stata rilanciata alle 09:29 dopo un
+timeout del tool: verificato prima che non fosse rimasto nulla a meta'.
+
+Verifica finale con utenti simulati (lettura):
+
+| Utente | `User` | `sites` | `organizations` | `user_sites` | `user_organizations` | `Task` |
+|---|---|---|---|---|---|---|
+| Utente Santini | 13 | 1 (Santini) | 1 | 13 | 13 | 606 |
+| Utente Estrella | 16 | 1 (non Santini) | 1 | 16 | 16 | 36 |
+| Superadmin | 59 | 27 | 12 | 71 | 59 | 970 |
+
+**Delle 41 tabelle senza RLS al 03.12 non ne resta nessuna.**
+
+Controlli dopo l'applicazione:
+- App: selezione spazio, Overview, Collaboratori, Progetti, Superadmin e Ore
+  caricano. Ore: 3'653 righe a schermo = 3'653 righe Santini nel DB.
+- Query Ore (1'000 righe con task, cliente, collaboratore e ruoli): 124–147 ms
+  per utente Santini, admin e superadmin.
+- Log Supabase dalle 09:15: nessun 401/403 e nessun errore di permesso.
+  Un solo `statement timeout` (09:26, query Ore) durante il primo tentativo
+  bloccato della quarta migration; nessuno dopo.
+- Rumore preesistente, non legato alla RLS: 406 su `sites?subdomain=eq.manager.matris.pro`
+  (lookup del dominio principale, nessuna riga attesa) e 400 su
+  `Timetracking.user_id` (colonna inesistente, il codice riprova gia' senza).
