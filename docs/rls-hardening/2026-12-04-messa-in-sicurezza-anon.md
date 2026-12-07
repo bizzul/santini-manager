@@ -230,3 +230,28 @@ riusciti, update delle colonne della propria Kanban riuscito. App ricaricata
 
 Resta l'ondata C (`User`, `sites`, `organizations`, appartenenze, ruoli, audit):
 tocca login, inviti e selezione dello spazio, va preparata con D-6.
+
+## 10. 07.12.2026: falle nelle server action, revoca anon su "User", prova ondata C
+
+- Commit `06087fa`/`2315290`: `updateUserPassword` impostava la password di
+  qualsiasi utente con il service role senza controllo di sessione (presa di
+  controllo di un account conoscendone l'id). Ora solo l'utente loggato per
+  se'. Il completamento invito salva il profilo lato server
+  (`completeSignupProfile`). 8 server action con service role ora chiedono la
+  sessione e l'appartenenza allo spazio (`lib/server-action-auth.ts`).
+- 09:10: applicata `revoke_anon_user_colonne` (file
+  `20261207100000_revoke_anon_user_colonne.sql`): `anon` non ha piu' alcun
+  privilegio su `"User"` ne' sulle tabelle dell'ondata C.
+- Prova a secco ondata C (4 migration `202609230950*`), transazione annullata:
+
+| Utente | `User` | `sites` | `organizations` | `user_sites` | `user_organizations` | `Roles` |
+|---|---|---|---|---|---|---|
+| Utente Santini | 13 (atteso 13) | 1 (Santini) | 1 | 13 | 13 | 17 |
+| Admin Santini | 13 | 1 | 1 | 13 | 13 | 17 |
+| Utente Estrella | 16 | 1 (non Santini) | 1 | 16 | 16 | 17 |
+| Superadmin | 59 | 27 | 12 | 71 | 59 | 17 |
+| Utente inesistente | 0 | 0 | 0 | 0 | 0 | 17 (ruoli globali) |
+
+  Scrittura: un utente modifica il proprio profilo ma non quello dell'admin ne'
+  lo spazio; l'admin Santini modifica lo spazio e il profilo di un collega.
+  Migration in 1,1 s; letture sotto 35 ms per utente.
