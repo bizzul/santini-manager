@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/utils/supabase/server";
 import { getSiteData } from "@/lib/fetchers";
 import { extractCategoryImagePath } from "@/lib/category-image-constants";
+import { requireActionUser } from "@/lib/server-action-auth";
 
 export async function removeItem(
   data: { id: string },
@@ -24,6 +25,10 @@ export async function removeItem(
 
   if (!siteId) {
     return { message: "Sito non trovato!" };
+  }
+  const access = await requireActionUser(siteId);
+  if (!access.ok) {
+    return { message: access.message };
   }
 
   try {

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/utils/supabase/server";
 import { validation } from "@/validation/productsCategory/create";
 import { getSiteData } from "@/lib/fetchers";
+import { requireActionUser } from "@/lib/server-action-auth";
 
 export async function editItem(
   props: Pick<InventoryCategory, "name" | "code" | "description" | "image_url">,
@@ -32,6 +33,10 @@ export async function editItem(
 
   if (!siteId) {
     return { error: "Sito non trovato!" };
+  }
+  const access = await requireActionUser(siteId);
+  if (!access.ok) {
+    return { message: access.message };
   }
 
   try {

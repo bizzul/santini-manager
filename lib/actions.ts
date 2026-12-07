@@ -241,6 +241,23 @@ export const deleteSite = withSiteAuth(
 // Update user password using service client (for invitations)
 export async function updateUserPassword(userId: string, newPassword: string) {
   try {
+    // Solo l'utente loggato puo' impostare la propria password (completamento
+    // invito). Prima chiunque poteva chiamare questa action con l'id di un
+    // altro utente e cambiargli la password con il service role.
+    const sessionClient = await createClient();
+    const {
+      data: { user: sessionUser },
+    } = await sessionClient.auth.getUser();
+    if (!sessionUser || sessionUser.id !== userId) {
+      return {
+        success: false,
+        message: "Sessione non valida per l'impostazione della password",
+      };
+    }
+    if (typeof newPassword !== "string" || newPassword.length < 6) {
+      return { success: false, message: "Password troppo corta" };
+    }
+
     const supabaseService = await createServiceClient();
 
     // Update the user's password AND confirm their email using admin privileges
@@ -288,4 +305,49 @@ export async function updateUserPassword(userId: string, newPassword: string) {
       }`,
     };
   }
+}
+
+/**
+ * Completamento invito: aggiorna nome, cognome e stato del profilo
+ * dell'utente LOGGATO (sessione creata dal link d'invito). Sostituisce
+ * l'aggiornamento diretto da browser, che richiedeva al ruolo anon i permessi
+ * di lettura e scrittura su "User".
+ */
+export async function completeSignupProfile(input: {
+  firstName: string;
+  lastName: string;
+}): Promise<{ success: boolean; authId?: string; message?: string }> {
+  const firstName = String(input?.firstName ?? "").trim();
+  const lastName = String(input?.lastName ?? "").trim();
+  if (!firstName || !lastName) {
+    return { success: false, message: "Nome e cognome sono obbligatori" };
+  }
+
+  const sessionClient = await createClient();
+  const {
+    data: { user },
+  } = await sessionClient.auth.getUser();
+  if (!user) {
+    return {
+      success: false,
+      message:
+        "Il link d'invito non e' piu' valido. Chiedi all'amministratore un nuovo invito.",
+    };
+  }
+
+  const supabaseService = createServiceClient();
+  const { data, error } = await supabaseService
+    .from("User")
+    .update({ given_name: firstName, family_name: lastName, enabled: true })
+    .eq("authId", user.id)
+    .select("authId");
+
+  if (error) {
+    return { success: false, message: `Errore nell'aggiornamento del profilo: ${error.message}` };
+  }
+  if (!data || data.length === 0) {
+    return { success: false, message: "Profilo utente non trovato. Contatta l'amministratore." };
+  }
+
+  return { success: true, authId: user.id };
 }

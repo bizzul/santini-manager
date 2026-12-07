@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
-import { updateUserPassword } from "@/lib/actions";
+import { completeSignupProfile, updateUserPassword } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -181,59 +181,22 @@ export function CompleteSignupForm({
     setError(null);
 
     try {
-      const supabase = createClient();
+      // Profilo aggiornato lato server con la sessione del link d'invito:
+      // il browser non scrive piu' direttamente su "User".
+      const profileResult = await completeSignupProfile({
+        firstName,
+        lastName,
+      });
 
-      // Get the current user from session
-      let authId = userAuthId;
-
-      if (!authId) {
-        // Try to get from session
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (user) {
-          authId = user.id;
-        }
-      }
-
-      if (!authId) {
-        // Fallback: lookup by email
-        if (userEmail) {
-          const { data: existingUser, error: lookupError } = await supabase
-            .from("User")
-            .select("authId")
-            .eq("email", userEmail)
-            .single();
-
-          if (!lookupError && existingUser) {
-            authId = existingUser.authId;
-          }
-        }
-      }
-
-      if (!authId) {
+      if (!profileResult.success || !profileResult.authId) {
         throw new Error(
-          "Profilo utente non trovato. Contatta l'amministratore."
+          profileResult.message ||
+            "Profilo utente non trovato. Contatta l'amministratore."
         );
       }
 
-      logger.debug("Aggiornamento profilo per authId:", authId);
-
-      // Update the user profile
-      const { error: profileError } = await supabase
-        .from("User")
-        .update({
-          given_name: firstName.trim(),
-          family_name: lastName.trim(),
-          enabled: true,
-        })
-        .eq("authId", authId);
-
-      if (profileError) {
-        throw new Error(
-          `Errore nell'aggiornamento del profilo: ${profileError.message}`
-        );
-      }
+      const authId = profileResult.authId;
+      logger.debug("Profilo aggiornato per authId:", authId);
 
       // Update the password
       try {

@@ -5,6 +5,7 @@ import { createServiceClient } from "@/utils/supabase/server";
 import { validation } from "@/validation/inventorySubcategory/create";
 import { getSiteData } from "@/lib/fetchers";
 import { getSubcategoryKey } from "@/lib/category-aggregation";
+import { requireActionUser } from "@/lib/server-action-auth";
 
 export async function createSubcategory(
   props: {
@@ -31,6 +32,10 @@ export async function createSubcategory(
 
   if (!siteId) {
     return { message: "Sito non trovato!" };
+  }
+  const access = await requireActionUser(siteId);
+  if (!access.ok) {
+    return { message: access.message };
   }
 
   const subcategoryName = result.data.name.trim();

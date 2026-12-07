@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/utils/supabase/server";
 import { Manufacturer_category } from "@/types/supabase";
 import { logger } from "@/lib/logger";
+import { requireActionUser } from "@/lib/server-action-auth";
 
 const log = logger.scope("ManufacturerCategoryDelete");
 
@@ -12,6 +13,20 @@ export const removeItem = async (formData: Manufacturer_category) => {
 
   try {
     const supabase = createServiceClient();
+
+    // Solo un utente dello spazio a cui appartiene la riga puo' eliminarla.
+    const { data: target } = await supabase
+      .from("Manufacturer_category")
+      .select("site_id")
+      .eq("id", formData.id)
+      .maybeSingle();
+    const access = await requireActionUser(target?.site_id ?? null);
+    if (!access.ok) {
+      return { message: access.message };
+    }
+    if (!target) {
+      return { message: "Elemento non trovato" };
+    }
 
     log.debug("Deleting manufacturer category with id:", formData.id);
 
