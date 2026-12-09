@@ -145,6 +145,41 @@ stato persistito (localStorage) o differenze di configurazione.
   - `production`: assente (on by default) dopo validazione
   - `development`: assente
 
+## Flag QR-fattura (sezione pagamento sulle fatture)
+
+### `site_settings.fatture_qr_enabled`
+- **Tipo:** boolean JSONB (`true` / `false`). Assente = **disattivato**.
+- **Dove:**
+  - Chiave e parser: `lib/fatture-qr/settings.ts` (`FATTURE_QR_SETTING_KEY`)
+  - Lettura server: `lib/fatture-qr/settings.server.ts` (`isFattureQrEnabledForSite`)
+  - Uso: `GET /api/documenti/[id]/pdf`, solo per `tipo_documento = 'FATTURA'`
+- **Scopo:** aggiunge al PDF della fattura una pagina A4 con ricevuta e sezione
+  pagamento (QR-fattura svizzera, Swiss Payments Code 0200, indirizzi strutturati).
+- **Dati usati (nessuna migration):**
+  - Mittente e IBAN: `sites.document_template_config` (`mittente`, `banca.iban`)
+  - Debitore: `documenti.destinatario`; paese da `"Client"."countryCode"` (assente = CH)
+  - Importo: `documenti.totale_chf`
+  - Riferimento: ricavato dal numero documento. IBAN normale → SCOR (`RF..`),
+    QR-IBAN → riferimento QR a 27 cifre. Stesso numero = stesso riferimento.
+- **Comportamento:**
+  - `true` → fattura con numero: PDF + pagina sezione pagamento
+  - dati insufficienti (IBAN non valido, mittente incompleto, importo nullo,
+    fattura senza numero) → la fattura esce senza sezione pagamento; il motivo
+    è nei log (`[DocumentiPDF] QR-fattura saltata`) e nell'header di risposta
+    `X-Fdm-Qr-Bill: skipped`
+  - indirizzo del debitore incompleto → campo "Pagabile da" lasciato da compilare
+  - `false` / assente → nessuna differenza rispetto a prima
+- **Attivazione su uno spazio** (da eseguire a mano, non automatica):
+  ```sql
+  insert into public.site_settings (site_id, setting_key, setting_value)
+  select id, 'fatture_qr_enabled', 'true'::jsonb
+  from public.sites where subdomain = '<subdomain>';
+  ```
+- **Rollback:** impostare `fatture_qr_enabled = false` o cancellare la riga.
+- **Limiti noti:** la sezione pagamento sta sempre su una pagina a sé; lingua
+  fissa italiana (de/fr/en già previste nel codice, non collegate alla lingua
+  del cliente); nessun piano di acconti e nessuna registrazione dell'incasso.
+
 ## Flag dominio/URL
 
 ### `NEXT_PUBLIC_ROOT_DOMAIN`

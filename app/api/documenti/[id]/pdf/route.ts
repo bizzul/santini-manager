@@ -11,6 +11,9 @@ import { savePdfToProjectDocuments } from "@/lib/documenti/save-pdf-to-project-d
 import { updateDocumentPdfPaths } from "@/lib/documenti/save-document";
 import type { DocumentoArricchito } from "@/validation/documenti/extracted-document";
 import { mapAiProviderError } from "@/lib/ai/map-ai-errors";
+import { isFattureQrEnabledForSite } from "@/lib/fatture-qr/settings.server";
+import { buildQrBillDataFromDocument } from "@/lib/fatture-qr/build-from-document";
+import { appendQrBillPage } from "@/lib/fatture-qr/draw-qr-bill";
 
 export async function GET(
   req: NextRequest,
@@ -123,7 +126,7 @@ export async function GET(
       allegati: doc.allegati ?? [],
     };
 
-    const { bytes, filename } = hasPdfmeOverlay(template)
+    const { bytes: documentBytes, filename } = hasPdfmeOverlay(template)
       ? await generatePdfmeDocumentBytes({
           documento,
           template,
@@ -137,6 +140,63 @@ export async function GET(
           numero: doc.numero,
           createdAt: doc.created_at,
         });
+
+    // QR-fattura: solo tipo FATTURA, solo se lo spazio ha il flag attivo.
+    // Qualsiasi problema lascia uscire la fattura senza sezione pagamento.
+    let bytes = documentBytes;
+    let qrBillStatus: "added" | "skipped" | "error" | null = null;
+
+    if (
+      doc.tipo_documento === "FATTURA" &&
+      (await isFattureQrEnabledForSite(serviceClient, siteId))
+    ) {
+      try {
+        if (!doc.numero) {
+          qrBillStatus = "skipped";
+          console.warn("[DocumentiPDF] QR-fattura saltata: fattura senza numero", {
+            documentoId: id,
+          });
+        } else {
+          let debtorCountry: string | null = null;
+          if (doc.cliente_id) {
+            const { data: cliente } = await serviceClient
+              .from("Client")
+              .select("countryCode")
+              .eq("id", doc.cliente_id)
+              .eq("site_id", siteId)
+              .maybeSingle();
+            debtorCountry = cliente?.countryCode ?? null;
+          }
+
+          const qrBill = buildQrBillDataFromDocument({
+            template,
+            numero: doc.numero,
+            totaleCHF: doc.totale_chf != null ? Number(doc.totale_chf) : null,
+            destinatario: documento.destinatario,
+            debtorCountry,
+          });
+
+          if (qrBill.ok) {
+            bytes = await appendQrBillPage(documentBytes, qrBill.data, {
+              caption: `Fattura N° ${doc.numero} — sezione pagamento`,
+            });
+            qrBillStatus = "added";
+          } else {
+            qrBillStatus = "skipped";
+            console.warn("[DocumentiPDF] QR-fattura saltata:", {
+              documentoId: id,
+              reasons: qrBill.reasons,
+            });
+          }
+        }
+      } catch (qrError) {
+        qrBillStatus = "error";
+        console.error("[DocumentiPDF] QR-fattura fallita:", {
+          documentoId: id,
+          error: qrError instanceof Error ? qrError.message : qrError,
+        });
+      }
+    }
 
     const storagePath = `${siteId}/documenti/${id}/${filename}`;
 
@@ -195,6 +255,7 @@ export async function GET(
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        ...(qrBillStatus ? { "X-Fdm-Qr-Bill": qrBillStatus } : {}),
       },
     });
   } catch (error) {
