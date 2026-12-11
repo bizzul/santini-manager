@@ -9,7 +9,7 @@ scritte per chi le applicherà.
 | 1 | `Task.data_collaudo` | `supabase/migrations/20261211130000_task_data_collaudo.sql` + `supabase/rollback/20261211130000_task_data_collaudo_rollback.sql` | migration additiva | no |
 | 2 | `documenti.fatturazione` | `supabase/migrations/20261211140000_documenti_fatturazione.sql` + `supabase/rollback/20261211140000_documenti_fatturazione_rollback.sql` | migration additiva | no |
 | 3 | `documenti.piano_pagamento` | `supabase/migrations/20261211150000_documenti_piano_pagamento.sql` + `supabase/rollback/20261211150000_documenti_piano_pagamento_rollback.sql` | migration additiva | no |
-| 4 | `documenti_incassi` | (pacchetto L2-7) | migration nuova tabella | no |
+| 4 | `documenti_incassi` | `supabase/migrations/20261211160000_documenti_incassi.sql` + `supabase/rollback/20261211160000_documenti_incassi_rollback.sql` | migration nuova tabella, RLS | no |
 
 Senza migration (JSON esistenti, nessuna colonna nuova):
 - `sites.document_template_config.mittente`: chiavi facoltative `telefono`, `email`, `sito`;
@@ -18,9 +18,9 @@ Senza migration (JSON esistenti, nessuna colonna nuova):
 - `documenti.tipo_documento` (testo libero): valori nuovi `FATTURA_ACCONTO` e `FATTURA_FINALE`, salvati solo con `ui_v2_enabled`.
 
 Nomi verificati in `supabase/migrations/20260709120000_baseline.sql`:
-`public."Task"` (colonne `luogo`, `unique_code`, `termine_produzione`,
+`public."Task"` (`id` integer; colonne `luogo`, `unique_code`, `termine_produzione`,
 `posa_data_inizio`, `posa_data_fine` di tipo `date`), `public.documenti`
-(`tipo_documento`, `status`, `task_id`, `destinatario` jsonb, `condizioni_pagamento`
+(`id` uuid, `site_id` uuid con FK `sites(id)` on delete cascade, `tipo_documento`, `status`, `task_id`, `destinatario` jsonb, `condizioni_pagamento`
 text[], `tot_netto`, `iva`, `totale_chf`), `public.righe_documento`.
 
 ---
@@ -89,3 +89,62 @@ Matteo: gli acconti si deducono IVA inclusa.
   (dove stanno oggi le condizioni di pagamento dello spazio), senza chiavi nuove.
 - Rollback: le conferme perdono il piano; le fatture già emesse non cambiano.
   Contare prima le conferme coinvolte (query nel file).
+
+## 4. `documenti_incassi` (L2-7)
+
+Tabella nuova: pagamenti ricevuti su un documento. Il primo uso è la fattura
+d'acconto; la tabella va bene anche per la finale. Un documento può avere più
+incassi (acconto pagato in più volte).
+
+| Colonna | Tipo | Note |
+|---|---|---|
+| `id` | `uuid` default `gen_random_uuid()` | chiave |
+| `site_id` | `uuid not null` | FK `sites(id)` **on delete cascade**, come `documenti` |
+| `documento_id` | `uuid not null` | FK `documenti(id)` **on delete no action** |
+| `task_id` | `integer` | FK `"Task"(id)` **on delete set null**, come `documenti.task_id` |
+| `data_incasso` | `date not null` | |
+| `importo` | `numeric(12,2) not null` | CHF IVA inclusa; vincolo `importo > 0` |
+| `note` | `text` | facoltativo |
+| `created_at`, `updated_at` | `timestamptz not null default now()` | `updated_at` con trigger (funzione esistente `public.set_updated_at()`) |
+| `deleted_at` | `timestamptz` | incasso annullato; non conta |
+
+- **Perché `no action` su `documento_id`**: gli incassi sono dati contabili.
+  Una cascade li cancellerebbe insieme al documento senza avvisare, quindi
+  un documento con incassi non si cancella: si annulla (`status = 'cancelled'`).
+  - L'unica cancellazione di `documenti` nel codice è il ripristino di una
+    riga appena creata se il salvataggio delle posizioni fallisce
+    (`lib/documenti/save-document.ts`). Quella riga non ha incassi, quindi il
+    vincolo non la blocca.
+  - Rispetto a `restrict`, `no action` è controllato a fine istruzione.
+    Cancellare uno spazio (cascade su documenti e incassi) funziona.
+- **Stesso spazio**: un trigger (`documenti_incassi_check_site`, funzione
+  nuova) rifiuta un incasso su un documento di un altro spazio. La sola FK lo
+  permetterebbe.
+- **RLS** attiva nella stessa migration, con 4 policy per spazio come
+  `documenti` (`user_can_access_site(site_id)`, ruolo `authenticated`).
+  Nessun privilegio ad `anon`, in linea con la messa in sicurezza del
+  03.12.2026.
+- Indici: `site_id`; `documento_id` e `task_id` solo sulle righe non
+  annullate.
+- **Abilita**: il passo «Acconto» della linea di avanzamento diventa
+  **fatto** quando la fattura d'acconto ha un incasso, con il dettaglio
+  «Incassato gg.mm.aaaa», il primo.
+  - `computeProjectProgress` è già pronta.
+  - `lib/documenti/incassi.ts` converte le righe in `payments`
+    (`pagamentiDaIncassi`) e scarta quelle annullate, senza data o con
+    importo non positivo.
+  - `riepilogoIncassi` calcola incassato, residuo e stato (da incassare,
+    parziale, incassato), al centesimo.
+  - Test: `lib/__tests__/incassi.test.ts`.
+- **Prima dell'applicazione** nessun codice legge o scrive la tabella.
+- **Da fare dopo l'applicazione**:
+  - leggere gli incassi in `getProjectSheetData` e passarli a
+    `computeProjectProgress` (scheda progetto v2 e `editKanbanTask.tsx`);
+  - una schermata per registrare l'incasso;
+  - poi la riconciliazione automatica sul riferimento QR/SCOR, che porta il
+    numero della fattura.
+- **Da decidere**: oggi basta un incasso, anche parziale, per segnare
+  «Acconto» come fatto. In alternativa si può aspettare il saldo dell'acconto
+  usando `riepilogoIncassi(...).stato === "incassato"`.
+- Rollback: cancella la tabella con tutti gli incassi e la funzione del
+  trigger. Contare prima le righe (query nel file).

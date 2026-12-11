@@ -118,6 +118,10 @@ la funzione della linea di avanzamento (`lib/ui-v2/project-progress.ts`) con i s
   `documenti.tipo_documento` è testo libero, quindi il tipo non richiede
   migration; va aggiunto a `DocumentTypeId` e `DOCUMENT_TYPES` (non ancora
   fatto: con la voce nel menù "Genera" il tipo diventerebbe creabile).
+- **Superata dal lotto 2**: la migration è in `docs/ui-v2/DB-LOTTO2.md` §4
+  (`importo` al posto di `importo_chf`; in più `task_id`, `updated_at`,
+  `deleted_at`; nessun `created_by`; `documento_id` on delete no action).
+  Proposta originale qui sotto.
 - Incassi in una tabella nuova **`documenti_incassi`**, che oggi **non esiste**
   (verificato nelle migration del repo). Proposta di struttura, da scrivere come
   migration solo dopo conferma:
