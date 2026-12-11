@@ -14,6 +14,7 @@ import {
   type AnyDocumentTypeId,
 } from "@/lib/documenti/document-types";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { fetchDocumentiProjects } from "@/lib/documenti/list-v2/documenti-projects.server";
 
 /** Tipo richiesto da ?genera=: solo tra quelli visibili (i nuovi solo con UI v2). */
 function isVisibleDocumentTypeId(value: string, uiV2: boolean): value is AnyDocumentTypeId {
@@ -93,6 +94,17 @@ export default async function Page({
     };
   });
 
+  // Solo con UI v2: progetti collegati per la colonna «Progetto» dell'elenco.
+  const documentiProjects = uiV2Enabled
+    ? await fetchDocumentiProjects(
+        supabase,
+        siteId,
+        (documentiResult as Array<{ task_id?: number | null }>)
+          .map((d) => d.task_id)
+          .filter((id): id is number => typeof id === "number"),
+      ).catch(() => ({}))
+    : undefined;
+
   // Generatore aperto dalla scheda progetto (UI v2): ?genera=TIPO&progetto=ID&cliente=ID
   const generaParam = typeof query.genera === "string" ? query.genera : null;
   const progettoParam = typeof query.progetto === "string" ? Number(query.progetto) : NaN;
@@ -129,6 +141,7 @@ export default async function Page({
       suppliers={suppliersResult.data ?? []}
       offers={offers}
       uiV2Enabled={uiV2Enabled}
+      documentiProjects={documentiProjects}
     />
   );
 }

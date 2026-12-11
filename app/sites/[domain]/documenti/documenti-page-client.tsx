@@ -55,6 +55,8 @@ import { getTipoDocumentoLabel } from "@/lib/documenti/template-types";
 import { DocumentPreview } from "@/components/documenti/document-preview";
 import { isCommercialType, templateDocumentTypeOf } from "@/lib/documenti/document-types";
 import { formatSwissAmount } from "@/lib/format-swiss-number";
+import type { DocumentProjectV2 } from "@/lib/documenti/list-v2/documenti-list";
+import { DocumentiListV2 } from "./v2/documenti-list-v2";
 
 interface RigaDb {
   descrizione: string;
@@ -125,6 +127,8 @@ interface DocumentiPageClientProps {
   offers: OffertaOption[];
   /** `ui_v2_enabled` dello spazio: tipi fattura d'acconto e finale negli elenchi. */
   uiV2Enabled?: boolean;
+  /** Solo con UI v2: progetti collegati ai documenti (codice e «Kanban · Colonna»). */
+  documentiProjects?: Record<number, DocumentProjectV2>;
 }
 
 type Step = "list" | "create" | "review" | "view";
@@ -193,6 +197,7 @@ export function DocumentiPageClient({
   suppliers,
   offers,
   uiV2Enabled = false,
+  documentiProjects = {},
 }: DocumentiPageClientProps) {
   const { toast } = useToast();
   const [step, setStep] = useState<Step>("list");
@@ -486,6 +491,37 @@ export function DocumentiPageClient({
           )}
         </PageContent>
       </PageLayout>
+    );
+  }
+
+  // UI v2: elenco nuovo (mockup 24) con le stesse azioni; senza il flag
+  // l'elenco di oggi, invariato.
+  if (uiV2Enabled) {
+    return (
+      <DocumentiListV2
+        documenti={documentiList}
+        projects={documentiProjects}
+        domain={domain}
+        busyDocumentId={
+          actionLoading?.startsWith("pdf-") || actionLoading?.startsWith("regen-")
+            ? actionLoading.replace(/^(pdf|regen)-/, "")
+            : null
+        }
+        actions={{
+          onNew: () => setStep("create"),
+          onView: (doc) => {
+            setViewDocumento(doc);
+            setStep("view");
+          },
+          onDownload: (doc) => void downloadPdf(doc.id, `${doc.tipo_documento}-${doc.numero ?? doc.id}.pdf`),
+          onRegenerate: (doc) => {
+            void downloadPdf(doc.id);
+            toast({ description: "PDF rigenerato" });
+          },
+          onEdit: handleEdit,
+          onMail: sendMailto,
+        }}
+      />
     );
   }
 
