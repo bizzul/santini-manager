@@ -30,7 +30,7 @@ async function loadTask(supabase: SupabaseClient, siteId: string, taskId: number
   return (data as LayoutV2TaskRow | null) ?? null;
 }
 
-async function loadCategorie(supabase: SupabaseClient, siteId: string, righe: LayoutV2RigaRow[]) {
+export async function loadCategorie(supabase: SupabaseClient, siteId: string, righe: LayoutV2RigaRow[]) {
   const map = new Map<string, string>();
   const ids = Array.from(new Set(righe.map(sellProductIdOfRiga).filter((v): v is string => Boolean(v))));
   if (!ids.length) return map;
