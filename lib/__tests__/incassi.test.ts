@@ -3,7 +3,9 @@
  * tabella `documenti_incassi` non è applicata e nessun codice la legge).
  */
 import {
+  TOLLERANZA_INCASSO_CHF,
   incassiValidi,
+  statoAcconti,
   pagamentiDaIncassi,
   riepilogoIncassi,
   type IncassoRow,
@@ -35,10 +37,16 @@ describe("incassi dei documenti", () => {
     expect(incassiValidi(righe).map((r) => r.id)).toEqual(["inc-1", "stringa"]);
   });
 
-  it("righe → payments: il passo «Acconto» diventa fatto", () => {
+  it("righe → payments: il passo «Acconto» è fatto solo a pagamento completo", () => {
     const kanbans = [{ id: 3, columns: [{ id: 30, position: 1 }] }];
     const documents = [
-      { id: "acc-1", tipo_documento: ACCONTO_DOCUMENT_TYPE, status: "final", created_at: "2026-10-01T09:00:00Z" },
+      {
+        id: "acc-1",
+        tipo_documento: ACCONTO_DOCUMENT_TYPE,
+        status: "final",
+        created_at: "2026-10-01T09:00:00Z",
+        totale_chf: "5983.34",
+      },
     ];
     const acconto = (righe: IncassoRow[]) =>
       computeProjectProgress({
@@ -49,13 +57,22 @@ describe("incassi dei documenti", () => {
         today: new Date("2026-12-11T12:00:00Z"),
       }).find((s) => s.id === "acconto");
 
-    expect(pagamentiDaIncassi([riga({ data_incasso: "2026-10-15T00:00:00+00:00" })])).toEqual([
-      { documento_id: "acc-1", data_incasso: "2026-10-15" },
+    expect(pagamentiDaIncassi([riga({ data_incasso: "2026-10-15T00:00:00+00:00", importo: "3000.00" })])).toEqual([
+      { documento_id: "acc-1", data_incasso: "2026-10-15", importo: 3000 },
     ]);
     expect(acconto([])).toMatchObject({ status: "current" });
-    expect(acconto([riga()])).toMatchObject({ status: "done", detail: "Incassato 15.10.2026" });
-    // Un incasso annullato non chiude il passo.
-    expect(acconto([riga({ deleted_at: "2026-10-16T08:00:00Z" })])).toMatchObject({ status: "current" });
+    expect(acconto([riga({ importo: 1000 })])).toMatchObject({
+      status: "current",
+      detail: "Incassato 1'000.00 di 5'983.34",
+    });
+    expect(acconto([riga(), riga({ id: "inc-2", importo: "2983.34", data_incasso: "2026-11-02" })])).toMatchObject({
+      status: "done",
+      detail: "Incassato 02.11.2026",
+    });
+    // Un incasso annullato non conta.
+    expect(
+      acconto([riga(), riga({ id: "inc-2", importo: "2983.34", deleted_at: "2026-11-03T08:00:00Z" })]),
+    ).toMatchObject({ status: "current", detail: "Incassato 3'000.00 di 5'983.34" });
   });
 
   it("riepilogo al centesimo: da incassare, parziale, incassato", () => {
@@ -76,6 +93,33 @@ describe("incassi dei documenti", () => {
     expect(riepilogoIncassi({ id: "acc-1", totale_chf: 100 }, [riga({ importo: 120 })])).toMatchObject({
       residuo: 0,
       stato: "incassato",
+    });
+  });
+
+  it("stato di più fatture d'acconto, tolleranza 0.05 CHF", () => {
+    expect(TOLLERANZA_INCASSO_CHF).toBe(0.05);
+    const f = [
+      { id: "acc-1", totale_chf: 1000 },
+      { id: "acc-2", totale_chf: "2000.00" },
+    ];
+    expect(statoAcconti([], [])).toMatchObject({ stato: "nessuna_fattura" });
+    expect(statoAcconti(f, [])).toEqual({ stato: "da_incassare", incassato: 0, totale: 3000, dataSaldo: null });
+    expect(statoAcconti(f, [riga({ importo: 1000 })])).toMatchObject({ stato: "parziale", incassato: 1000 });
+    expect(
+      statoAcconti(f, [
+        riga({ importo: 999.95, data_incasso: "2026-10-01" }),
+        riga({ id: "b", documento_id: "acc-2", importo: 1999.96, data_incasso: "2026-12-01" }),
+      ]),
+    ).toEqual({ stato: "pagato", incassato: 2999.91, totale: 3000, dataSaldo: "2026-12-01" });
+    expect(statoAcconti(f, [riga({ importo: 999.94 }), riga({ id: "b", documento_id: "acc-2", importo: 2000 })]).stato).toBe(
+      "parziale",
+    );
+    // Senza totale una fattura non si può dire pagata.
+    expect(statoAcconti([{ id: "acc-1", totale_chf: null }], [riga()]).stato).toBe("parziale");
+    // Riepilogo di un documento: stessa tolleranza.
+    expect(riepilogoIncassi({ id: "acc-1", totale_chf: 1000 }, [riga({ importo: 999.95 })])).toMatchObject({
+      stato: "incassato",
+      residuo: 0.05,
     });
   });
 });

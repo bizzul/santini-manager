@@ -114,21 +114,49 @@ describe("computeProjectProgress", () => {
       byId(computeProjectProgress({ task: { kanbanId: 3, kanbanColumnId: 30 }, kanbans, documents, payments, today }))
         .acconto;
     expect(run()).toMatchObject({ status: "unrecorded", detail: "Non registrato" });
-    const doc = { id: "d1", tipo_documento: ACCONTO_DOCUMENT_TYPE, status: "final", created_at: "2026-10-01T09:00:00Z" };
+    const doc = {
+      id: "d1",
+      tipo_documento: ACCONTO_DOCUMENT_TYPE,
+      status: "final",
+      created_at: "2026-10-01T09:00:00Z",
+      totale_chf: 5983.34,
+    };
     expect(run([doc])).toMatchObject({ status: "current", detail: "Emessa 01.10.2026" });
     expect(run([{ ...doc, status: "draft" }]).status).toBe("current");
+    // Pagamento parziale: in corso, con incassato e totale.
+    expect(run([doc], [{ documento_id: "d1", data_incasso: "2026-10-15", importo: 1000 }])).toMatchObject({
+      status: "current",
+      detail: "Incassato 1'000.00 di 5'983.34",
+    });
+    // Pagata per intero (in due volte): fatto, con la data del saldo.
     expect(
       run([doc], [
-        { documento_id: "d1", data_incasso: "2026-10-20" },
-        { documento_id: "d1", data_incasso: "2026-10-15" },
+        { documento_id: "d1", data_incasso: "2026-10-20", importo: 4983.34 },
+        { documento_id: "d1", data_incasso: "2026-10-15", importo: 1000 },
       ]),
-    ).toMatchObject({ status: "done", detail: "Incassato 15.10.2026" });
+    ).toMatchObject({ status: "done", detail: "Incassato 20.10.2026" });
+    // Tolleranza 0.05 CHF.
+    expect(run([doc], [{ documento_id: "d1", data_incasso: "2026-10-15", importo: 5983.29 }]).status).toBe("done");
+    expect(run([doc], [{ documento_id: "d1", data_incasso: "2026-10-15", importo: 5983.28 }]).status).toBe("current");
     // Un incasso di un altro documento non conta.
-    expect(run([doc], [{ documento_id: "altro", data_incasso: "2026-10-15" }]).status).toBe("current");
+    expect(run([doc], [{ documento_id: "altro", data_incasso: "2026-10-15", importo: 5983.34 }]).status).toBe("current");
     // Fattura d'acconto annullata: come se non esistesse.
-    expect(run([{ ...doc, status: "cancelled" }], [{ documento_id: "d1", data_incasso: "2026-10-15" }]).status).toBe(
-      "unrecorded",
-    );
+    expect(
+      run([{ ...doc, status: "cancelled" }], [{ documento_id: "d1", data_incasso: "2026-10-15", importo: 5983.34 }])
+        .status,
+    ).toBe("unrecorded");
+    // Più acconti: fatto solo quando tutti quelli emessi sono pagati.
+    const doc2 = { ...doc, id: "d2", totale_chf: 4000 };
+    const pagataPrima = { documento_id: "d1", data_incasso: "2026-10-15", importo: 5983.34 };
+    expect(run([doc, doc2], [pagataPrima])).toMatchObject({
+      status: "current",
+      detail: "Incassato 5'983.34 di 9'983.34",
+    });
+    expect(
+      run([doc, doc2], [pagataPrima, { documento_id: "d2", data_incasso: "2026-11-30", importo: 4000 }]),
+    ).toMatchObject({ status: "done", detail: "Incassato 30.11.2026" });
+    // Un acconto ancora in bozza non è emesso: non blocca il passo.
+    expect(run([doc, { ...doc2, status: "draft" }], [pagataPrima]).status).toBe("done");
     // Una FATTURA normale non è un acconto.
     expect(run([{ ...doc, tipo_documento: "FATTURA" }]).status).toBe("unrecorded");
   });

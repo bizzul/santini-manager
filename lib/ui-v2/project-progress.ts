@@ -7,7 +7,8 @@
  * `documenti_incassi`. Quando un dato non
  * esiste il passo resta "non registrato": niente deduzioni.
  */
-import { formatDateCH, toDayKey } from "@/lib/ui-v2/format";
+import { formatAmount, formatDateCH, toDayKey } from "@/lib/ui-v2/format";
+import { statoAcconti } from "@/lib/documenti/incassi";
 
 export type ProgressStepId =
   | "offerta"
@@ -87,16 +88,20 @@ export type ProgressDocument = {
   /** `documenti.status`: draft, final, cancelled. */
   status?: string | null;
   created_at?: string | null;
+  /** `documenti.totale_chf` (IVA inclusa): serve a dire se l'acconto è pagato. */
+  totale_chf?: number | string | null;
 };
 
 /**
  * Incasso registrato su un documento (proposta `documenti_incassi`,
- * docs/ui-v2/DB-LOTTO1.md). La tabella non esiste ancora: finché non c'è,
- * nessuno passa incassi e l'Acconto si ferma a "in corso".
+ * docs/ui-v2/DB-LOTTO2.md §4). La tabella non è ancora applicata: finché
+ * non c'è, nessuno passa incassi e l'Acconto si ferma a "in corso".
  */
 export type ProgressPayment = {
   documento_id?: string | number | null;
   data_incasso?: string | null;
+  /** CHF IVA inclusa. */
+  importo?: number | string | null;
 };
 
 /** Tipo di documento della fattura d'acconto (in `UI_V2_DOCUMENT_TYPES`, solo con UI v2). */
@@ -251,22 +256,24 @@ export function computeProjectProgress(input: ProgressInput): ProgressStep[] {
     conferma = step("conferma", "unrecorded", "");
   }
 
-  // 3. Acconto: fattura d'acconto collegata alla card (FATTURA_ACCONTO).
-  //    In corso se esiste, fatto con un incasso registrato, altrimenti non registrato.
+  // 3. Acconto: fatture d'acconto collegate alla card (FATTURA_ACCONTO).
+  //    Fatto quando tutte quelle emesse (final) sono pagate per intero
+  //    (incassi ≥ totale, tolleranza 0.05 CHF); con un pagamento parziale in
+  //    corso con «Incassato 1'000.00 di 5'983.34»; senza fattura non registrato.
   const accontoDocs = liveDocuments(documents, ACCONTO_DOCUMENT_TYPE);
-  const accontoIds = new Set(
-    accontoDocs.filter((d) => d.id != null).map((d) => String(d.id)),
-  );
-  const accontoPaid = (input.payments ?? [])
-    .filter((p) => p.documento_id != null && accontoIds.has(String(p.documento_id)))
-    .map((p) => dateOnly(p.data_incasso))
-    .filter((d): d is string => Boolean(d))
-    .sort()[0];
+  const emesse = accontoDocs.filter((d) => d.status === "final");
+  const incassiAcconto = statoAcconti(emesse, input.payments ?? []);
   let acconto: ProgressStep;
   if (accontoDocs.length === 0) {
     acconto = step("acconto", "unrecorded", "");
-  } else if (accontoPaid) {
-    acconto = step("acconto", "done", `Incassato ${fmt(accontoPaid)}`);
+  } else if (incassiAcconto.stato === "pagato") {
+    acconto = step("acconto", "done", `Incassato ${fmt(incassiAcconto.dataSaldo)}`);
+  } else if (incassiAcconto.stato === "parziale") {
+    acconto = step(
+      "acconto",
+      "current",
+      `Incassato ${formatAmount(incassiAcconto.incassato)} di ${formatAmount(incassiAcconto.totale)}`,
+    );
   } else {
     const issued = fmt(accontoDocs[0].created_at);
     acconto = step("acconto", "current", issued ? `Emessa ${issued}` : "");

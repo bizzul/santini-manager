@@ -2,9 +2,9 @@
 -- Tabella nuova `documenti_incassi`: pagamenti ricevuti su un documento
 -- (fattura d'acconto, poi anche fattura finale). Uno o più incassi per
 -- documento (acconto pagato in più volte).
--- Abilita: passo «Acconto» della linea di avanzamento = fatto quando la
--- fattura d'acconto ha un incasso (lib/ui-v2/project-progress.ts, già pronta;
--- conversione righe → `payments` in lib/documenti/incassi.ts).
+-- Abilita: passo «Acconto» della linea di avanzamento = fatto quando tutte
+-- le fatture d'acconto emesse sono pagate per intero (incassi non annullati
+-- ≥ totale, tolleranza 0.05 CHF): lib/documenti/incassi.ts.
 -- Prima dell'applicazione nessun codice legge o scrive la tabella.
 -- Nuova tabella, nessun dato esistente toccato. RLS attiva nella stessa
 -- migration, policy per spazio come `documenti` (user_can_access_site).

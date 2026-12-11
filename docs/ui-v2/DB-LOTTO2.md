@@ -127,24 +127,26 @@ incassi (acconto pagato in più volte).
 - Indici: `site_id`; `documento_id` e `task_id` solo sulle righe non
   annullate.
 - **Abilita**: il passo «Acconto» della linea di avanzamento diventa
-  **fatto** quando la fattura d'acconto ha un incasso, con il dettaglio
-  «Incassato gg.mm.aaaa», il primo.
-  - `computeProjectProgress` è già pronta.
-  - `lib/documenti/incassi.ts` converte le righe in `payments`
-    (`pagamentiDaIncassi`) e scarta quelle annullate, senza data o con
-    importo non positivo.
-  - `riepilogoIncassi` calcola incassato, residuo e stato (da incassare,
-    parziale, incassato), al centesimo.
-  - Test: `lib/__tests__/incassi.test.ts`.
+  **fatto** quando tutte le fatture d'acconto emesse (`final`) della card
+  sono pagate per intero. Decisione di Matteo dell'11.12.2026.
+  - Una fattura è pagata quando la somma degli incassi non annullati è
+    almeno il totale IVA inclusa, con una tolleranza di 0.05 CHF.
+  - Il dettaglio è «Incassato gg.mm.aaaa», la data del saldo.
+  - Con un pagamento parziale il passo resta **in corso** con «Incassato
+    1'000.00 di 5'983.34».
+  - Le funzioni sono in `lib/documenti/incassi.ts`: `pagamentiDaIncassi`
+    (righe → `payments`, importo compreso), `statoAcconti` (più fatture) e
+    `riepilogoIncassi` (una fattura).
+  - `computeProjectProgress` le usa e riceve anche `documenti.totale_chf`.
+  - Test: `lib/__tests__/incassi.test.ts` e
+    `__tests__/lib/ui-v2-project-progress.test.ts`.
 - **Prima dell'applicazione** nessun codice legge o scrive la tabella.
 - **Da fare dopo l'applicazione**:
   - leggere gli incassi in `getProjectSheetData` e passarli a
     `computeProjectProgress` (scheda progetto v2 e `editKanbanTask.tsx`);
   - una schermata per registrare l'incasso;
+  - nella stessa lettura, passare anche `totale_chf` dei documenti;
   - poi la riconciliazione automatica sul riferimento QR/SCOR, che porta il
     numero della fattura.
-- **Da decidere**: oggi basta un incasso, anche parziale, per segnare
-  «Acconto» come fatto. In alternativa si può aspettare il saldo dell'acconto
-  usando `riepilogoIncassi(...).stato === "incassato"`.
 - Rollback: cancella la tabella con tutti gli incassi e la funzione del
   trigger. Contare prima le righe (query nel file).
