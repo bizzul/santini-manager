@@ -2109,8 +2109,6 @@ const EditTaskKanban = ({
                     TASK_COMMENT_TYPES.filter((type) => (watchedTypedComments?.[type] ?? "").trim()).length ||
                     undefined
                   }
-                  fill
-                  bodyClassName="overflow-hidden pr-0"
                 >
                   <ProjectCommentsV2
                     control={form.control}

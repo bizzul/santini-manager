@@ -333,6 +333,9 @@ export function ProjectHistoryListV2({
 
 type CommentFilter = "all" | TaskCommentType;
 
+/** Commenti visibili prima di «Mostra tutti». */
+export const COMMENTI_VISIBILI = 5;
+
 export function ProjectCommentsV2<T extends FieldValues>({
   control,
   values,
@@ -345,11 +348,16 @@ export function ProjectCommentsV2<T extends FieldValues>({
 }) {
   const [filter, setFilter] = useState<CommentFilter>("all");
   const [writeType, setWriteType] = useState<TaskCommentType>("produzione");
+  const [tutti, setTutti] = useState(false);
   const filled = TASK_COMMENT_TYPES.filter((type) => (values?.[type] ?? "").trim());
-  const visible = filled.filter((type) => filter === "all" || filter === type);
+  const filtered = filled.filter((type) => filter === "all" || filter === type);
+  const visible = tutti ? filtered : filtered.slice(0, COMMENTI_VISIBILI);
+  const nascosti = filtered.length - visible.length;
 
+  // Il riquadro segue il contenuto: niente altezza fissa, il campo per
+  // scrivere sta subito sotto l'ultimo commento.
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
+    <div className="flex flex-col gap-2" data-testid="project-comments">
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtra commenti per tipo">
         {(["all", ...TASK_COMMENT_TYPES] as CommentFilter[]).map((key) => {
           const active = filter === key;
@@ -371,7 +379,7 @@ export function ProjectCommentsV2<T extends FieldValues>({
           );
         })}
       </div>
-      <ul className="min-h-0 flex-1 overflow-y-auto">
+      <ul>
         {visible.length === 0 ? (
           <li className="py-2 text-[length:var(--v2-fs-secondary)] text-muted-foreground">
             Nessun commento.
@@ -399,6 +407,15 @@ export function ProjectCommentsV2<T extends FieldValues>({
           ))
         )}
       </ul>
+      {nascosti > 0 ? (
+        <button
+          type="button"
+          onClick={() => setTutti(true)}
+          className="self-start text-[length:var(--v2-fs-secondary)] font-medium text-foreground underline-offset-2 hover:underline"
+        >
+          Mostra tutti ({filtered.length})
+        </button>
+      ) : null}
       <div className="flex flex-col gap-1.5">
         <label className="flex items-center gap-2 text-[length:var(--v2-fs-secondary)] text-muted-foreground">
           Tipo
