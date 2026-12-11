@@ -37,9 +37,10 @@ import {
 } from "@/lib/documenti/calcolo-totali";
 import { assignArtCodes } from "@/lib/documenti/art-codes";
 import {
-  DOCUMENT_TYPES,
   getDocumentTypeConfig,
+  getVisibleDocumentTypes,
   isLetterType,
+  templateDocumentTypeOf,
 } from "@/lib/documenti/document-types";
 import {
   Select,
@@ -75,6 +76,8 @@ interface DocumentReviewFormProps {
   taskId?: number | null;
   onBack: () => void;
   onSaved?: () => void;
+  /** Con UI v2 l'elenco dei tipi comprende fattura d'acconto e finale. */
+  uiV2Enabled?: boolean;
 }
 
 export function DocumentReviewForm({
@@ -87,6 +90,7 @@ export function DocumentReviewForm({
   taskId,
   onBack,
   onSaved,
+  uiV2Enabled = false,
 }: DocumentReviewFormProps) {
   const { toast } = useToast();
   const router = useRouter();
@@ -116,7 +120,7 @@ export function DocumentReviewForm({
 
   const template = useMemo(
     () =>
-      templatesByType[watched.tipoDocumento as DocumentTypeId] ??
+      templatesByType[templateDocumentTypeOf(watched.tipoDocumento)] ??
       templatesByType.OFFERTA,
     [templatesByType, watched.tipoDocumento],
   );
@@ -399,7 +403,7 @@ export function DocumentReviewForm({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {DOCUMENT_TYPES.map((t) => (
+                      {getVisibleDocumentTypes({ uiV2: uiV2Enabled }).map((t) => (
                         <SelectItem key={t.id} value={t.id}>
                           {t.label}
                         </SelectItem>

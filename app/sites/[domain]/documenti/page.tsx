@@ -9,10 +9,15 @@ import {
   type DocumentoListItem,
   type ProjectDocumentPrefill,
 } from "./documenti-page-client";
-import { DOCUMENT_TYPE_IDS, type DocumentTypeId } from "@/lib/documenti/document-types";
+import {
+  getVisibleDocumentTypes,
+  type AnyDocumentTypeId,
+} from "@/lib/documenti/document-types";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 
-function isDocumentTypeId(value: string): value is DocumentTypeId {
-  return (DOCUMENT_TYPE_IDS as readonly string[]).includes(value);
+/** Tipo richiesto da ?genera=: solo tra quelli visibili (i nuovi solo con UI v2). */
+function isVisibleDocumentTypeId(value: string, uiV2: boolean): value is AnyDocumentTypeId {
+  return getVisibleDocumentTypes({ uiV2 }).some((t) => t.id === value);
 }
 
 export default async function Page({
@@ -34,7 +39,7 @@ export default async function Page({
   const supabase = await createClient();
   const serviceClient = createServiceClient();
 
-  const [templatesByType, documentiResult, clientsResult, suppliersResult, offersResult] =
+  const [templatesByType, documentiResult, clientsResult, suppliersResult, offersResult, uiV2Enabled] =
     await Promise.all([
       getSiteDocumentTemplatesByType(siteId),
       fetchSiteDocumenti(serviceClient, siteId).catch((error) => {
@@ -62,6 +67,7 @@ export default async function Page({
         .eq("task_type", "OFFERTA")
         .eq("archived", false)
         .order("created_at", { ascending: false }),
+      getUiV2EnabledForSite(siteId),
     ]);
 
   const offers = (offersResult.data ?? []).map((offer) => {
@@ -92,7 +98,7 @@ export default async function Page({
   const progettoParam = typeof query.progetto === "string" ? Number(query.progetto) : NaN;
   const clienteParam = typeof query.cliente === "string" ? Number(query.cliente) : NaN;
   let projectPrefill: ProjectDocumentPrefill | null = null;
-  if (generaParam && isDocumentTypeId(generaParam) && Number.isFinite(progettoParam)) {
+  if (generaParam && isVisibleDocumentTypeId(generaParam, uiV2Enabled) && Number.isFinite(progettoParam)) {
     const { data: project } = await supabase
       .from("Task")
       .select("id, unique_code, name, clientId")
@@ -122,6 +128,7 @@ export default async function Page({
       clients={clientsResult.data ?? []}
       suppliers={suppliersResult.data ?? []}
       offers={offers}
+      uiV2Enabled={uiV2Enabled}
     />
   );
 }

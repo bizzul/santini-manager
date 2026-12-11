@@ -99,7 +99,7 @@ export type ProgressPayment = {
   data_incasso?: string | null;
 };
 
-/** Tipo di documento della fattura d'acconto (proposta, non ancora in DOCUMENT_TYPES). */
+/** Tipo di documento della fattura d'acconto (in `UI_V2_DOCUMENT_TYPES`, solo con UI v2). */
 export const ACCONTO_DOCUMENT_TYPE = "FATTURA_ACCONTO";
 
 export type ProgressInput = {

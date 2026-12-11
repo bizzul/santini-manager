@@ -15,8 +15,18 @@ export type DocumentTypeId =
   | "SOLLECITO_PAGAMENTO"
   | "COMUNICAZIONE_GENERICA";
 
+/**
+ * Tipi aggiunti con UI v2 (lotto 2). Non sono in `DOCUMENT_TYPES`: compaiono
+ * solo attraverso `getVisibleDocumentTypes({ uiV2: true })`, così con
+ * `ui_v2_enabled` spento gli elenchi restano quelli di oggi.
+ */
+export type UiV2DocumentTypeId = "FATTURA_ACCONTO" | "FATTURA_FINALE";
+
+/** Qualsiasi tipo noto, compresi quelli di UI v2. */
+export type AnyDocumentTypeId = DocumentTypeId | UiV2DocumentTypeId;
+
 export interface DocumentTypeConfig {
-  id: DocumentTypeId;
+  id: AnyDocumentTypeId;
   label: string;
   category: DocumentCategory;
   hasLineItems: boolean;
@@ -122,10 +132,76 @@ export const DOCUMENT_TYPE_IDS = DOCUMENT_TYPES.map((t) => t.id) as [
   ...DocumentTypeId[],
 ];
 
+/** Fatture con l'impaginazione v2: righe dalla conferma d'ordine, polizza QR. */
+export const UI_V2_DOCUMENT_TYPES: DocumentTypeConfig[] = [
+  {
+    id: "FATTURA_ACCONTO",
+    label: "Fattura d'acconto",
+    category: "commercial",
+    hasLineItems: true,
+    hasNumber: true,
+    showDiscount: false,
+    destinatarioLabel: "Cliente:",
+    promptInstructions:
+      "Redigi una fattura d'acconto. Le posizioni e l'importo dell'acconto vengono dalla conferma d'ordine del progetto: non estrarre righe articolo. Includi condizioni di pagamento se indicate. NON calcolare totali ne IVA.",
+  },
+  {
+    id: "FATTURA_FINALE",
+    label: "Fattura finale",
+    category: "commercial",
+    hasLineItems: true,
+    hasNumber: true,
+    showDiscount: false,
+    destinatarioLabel: "Cliente:",
+    promptInstructions:
+      "Redigi la fattura finale di un progetto. Le posizioni dell'ordine vengono dalla conferma d'ordine: estrai come righe SOLO i supplementi (lavori o materiali in piu' rispetto all'ordine), senza sconto. Includi condizioni di pagamento se indicate. NON calcolare totali ne IVA.",
+  },
+];
+
+export const UI_V2_DOCUMENT_TYPE_IDS = UI_V2_DOCUMENT_TYPES.map(
+  (t) => t.id,
+) as UiV2DocumentTypeId[];
+
+/** Tutti gli id accettati in salvataggio e generazione (i nuovi solo con UI v2). */
+export const ALL_DOCUMENT_TYPE_IDS = [
+  ...DOCUMENT_TYPE_IDS,
+  ...UI_V2_DOCUMENT_TYPE_IDS,
+] as [AnyDocumentTypeId, ...AnyDocumentTypeId[]];
+
+/**
+ * Tipo da cui prendere il template dello spazio. Le fatture di UI v2 usano
+ * quello della fattura (dal template servono solo logo, mittente e banca).
+ */
+export function templateDocumentTypeOf(id: AnyDocumentTypeId): DocumentTypeId {
+  return id === "FATTURA_ACCONTO" || id === "FATTURA_FINALE" ? "FATTURA" : id;
+}
+
+export function isUiV2DocumentType(id: string | null | undefined): id is UiV2DocumentTypeId {
+  return (UI_V2_DOCUMENT_TYPE_IDS as readonly string[]).includes(id ?? "");
+}
+
+/**
+ * Tipi da mostrare negli elenchi (creazione, revisione, menù «Genera»).
+ * - UI v2 spenta: esattamente `DOCUMENT_TYPES`, come oggi.
+ * - UI v2 accesa: in più fattura d'acconto e fattura finale.
+ * - `letterhead: true` (finestra della carta intestata): i tipi nuovi non
+ *   usano la carta intestata pdfme, quindi non compaiono.
+ */
+export function getVisibleDocumentTypes(options: {
+  uiV2: boolean;
+  letterhead?: boolean;
+}): DocumentTypeConfig[] {
+  if (!options.uiV2 || options.letterhead) return DOCUMENT_TYPES;
+  return [...DOCUMENT_TYPES, ...UI_V2_DOCUMENT_TYPES];
+}
+
 export function getDocumentTypeConfig(
   id: string,
 ): DocumentTypeConfig | undefined {
-  return DOCUMENT_TYPES.find((t) => t.id === id);
+  return (
+    DOCUMENT_TYPES.find((t) => t.id === id) ??
+    UI_V2_DOCUMENT_TYPES.find((t) => t.id === id)
+  );
 }
 
 export function isCommercialType(id: string): boolean {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DOCUMENT_TYPE_IDS } from "@/lib/documenti/document-types";
+import { ALL_DOCUMENT_TYPE_IDS } from "@/lib/documenti/document-types";
 import { parseAiNumber } from "@/lib/documenti/parse-ai-number";
 
 const aiNumber = z.preprocess((value) => {
@@ -20,7 +20,7 @@ const aiBoolean = z.preprocess((value) => {
   return value;
 }, z.boolean());
 
-export const TipoDocumentoEnum = z.enum(DOCUMENT_TYPE_IDS);
+export const TipoDocumentoEnum = z.enum(ALL_DOCUMENT_TYPE_IDS);
 export type TipoDocumento = z.infer<typeof TipoDocumentoEnum>;
 
 export const UnitaEnum = z.enum([

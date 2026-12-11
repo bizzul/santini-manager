@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
 import { LoadingState } from "@/components/layout/loading-state";
-import { DOCUMENT_TYPES } from "@/lib/documenti/document-types";
+import { getVisibleDocumentTypes } from "@/lib/documenti/document-types";
 import {
   DOCUMENT_ATTACHMENT_MAX_SIZE_BYTES,
 } from "@/lib/documenti/attachment-validation";
@@ -104,6 +104,8 @@ interface DocumentCreateFormProps {
   onNext?: (bozza: BozzaPasso1) => void;
   /** Contenuto extra mostrato prima dei pulsanti (es. scelta categorie). */
   extra?: React.ReactNode;
+  /** Con UI v2 l'elenco dei tipi comprende fattura d'acconto e finale. */
+  uiV2Enabled?: boolean;
 }
 
 export interface BozzaPasso1 {
@@ -167,7 +169,12 @@ export function DocumentCreateForm({
   mode = "classic",
   onNext,
   extra,
+  uiV2Enabled = false,
 }: DocumentCreateFormProps) {
+  const documentTypes = useMemo(
+    () => getVisibleDocumentTypes({ uiV2: uiV2Enabled }),
+    [uiV2Enabled],
+  );
   const isWizard = mode === "wizard";
   const { toast } = useToast();
   const [tipoDocumento, setTipoDocumento] = useState<TipoDocumento>(
@@ -210,8 +217,8 @@ export function DocumentCreateForm({
   };
 
   const typeConfig = useMemo(
-    () => DOCUMENT_TYPES.find((t) => t.id === tipoDocumento),
-    [tipoDocumento],
+    () => documentTypes.find((t) => t.id === tipoDocumento),
+    [documentTypes, tipoDocumento],
   );
 
   const applyCliente = useCallback(
@@ -431,7 +438,7 @@ export function DocumentCreateForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {DOCUMENT_TYPES.map((t) => (
+            {documentTypes.map((t) => (
               <SelectItem key={t.id} value={t.id}>
                 {t.label}
               </SelectItem>

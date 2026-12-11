@@ -8,7 +8,11 @@ import {
 } from "@/lib/documenti/resolve-site-document-template";
 import type { DocumentTemplate } from "@/lib/documenti/template-types";
 import type { DocumentTemplateConfig } from "@/lib/documenti/template-types";
-import type { DocumentTypeId } from "@/lib/documenti/document-types";
+import {
+  templateDocumentTypeOf,
+  type AnyDocumentTypeId,
+  type DocumentTypeId,
+} from "@/lib/documenti/document-types";
 
 async function loadSiteTemplateSource(
   siteId: string,
@@ -65,8 +69,9 @@ export const getSiteDocumentTemplatesByType = cache(
 export const getSiteDocumentTemplateForType = cache(
   async (
     siteId: string,
-    tipoDocumento: DocumentTypeId,
+    tipo: AnyDocumentTypeId,
   ): Promise<DocumentTemplate> => {
+    const tipoDocumento = templateDocumentTypeOf(tipo);
     const source = await loadSiteTemplateSource(siteId);
     if (!source) {
       return resolveSiteDocumentTemplateForType({}, tipoDocumento);

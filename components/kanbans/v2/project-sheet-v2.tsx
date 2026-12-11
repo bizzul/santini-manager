@@ -40,7 +40,7 @@ import {
 import type { ProgressStep } from "@/lib/ui-v2/project-progress";
 import { PROGRESS_STATUS_LABEL } from "@/lib/ui-v2/project-progress";
 import type { HistoryEntry } from "@/lib/ui-v2/project-history";
-import { DOCUMENT_TYPES } from "@/lib/documenti/document-types";
+import { getVisibleDocumentTypes } from "@/lib/documenti/document-types";
 import { formatAmount } from "@/lib/ui-v2/format";
 
 /* -------------------------------------------------------------------------- */
@@ -484,8 +484,9 @@ export function GenerateDocumentMenuV2({
 }) {
   const groups = useMemo(
     () => [
-      { label: "Commerciali", items: DOCUMENT_TYPES.filter((t) => t.category === "commercial") },
-      { label: "Lettere", items: DOCUMENT_TYPES.filter((t) => t.category === "letter") },
+      // La scheda v2 esiste solo con UI v2: qui i tipi comprendono le fatture nuove.
+      { label: "Commerciali", items: getVisibleDocumentTypes({ uiV2: true }).filter((t) => t.category === "commercial") },
+      { label: "Lettere", items: getVisibleDocumentTypes({ uiV2: true }).filter((t) => t.category === "letter") },
     ],
     [],
   );

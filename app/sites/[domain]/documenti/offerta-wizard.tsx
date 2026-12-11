@@ -106,6 +106,8 @@ interface OffertaWizardProps {
   templatesByType: Record<DocumentTypeId, DocumentTemplate>;
   onCancel: () => void;
   onSaved?: () => void;
+  /** Con UI v2 l'elenco dei tipi comprende fattura d'acconto e finale. */
+  uiV2Enabled?: boolean;
 }
 
 export function OffertaWizard({
@@ -117,6 +119,7 @@ export function OffertaWizard({
   templatesByType,
   onCancel,
   onSaved,
+  uiV2Enabled = false,
 }: OffertaWizardProps) {
   const { toast } = useToast();
   const [passo, setPasso] = useState<Passo>("impostazione");
@@ -156,7 +159,7 @@ export function OffertaWizard({
   }, []);
 
   // Una lettera non ha posizioni: il passo 2 non avrebbe nulla da mostrare.
-  const haPosizioni = (tipo: DocumentTypeId) =>
+  const haPosizioni = (tipo: string) =>
     getDocumentTypeConfig(tipo)?.hasLineItems ?? true;
 
   const avviaDaPasso1 = (b: BozzaPasso1) => {
@@ -369,6 +372,7 @@ export function OffertaWizard({
       {passo === "impostazione" ? (
         <DocumentCreateForm
           domain={domain}
+          uiV2Enabled={uiV2Enabled}
           siteId={siteId}
           clients={clients}
           suppliers={suppliers}
@@ -460,6 +464,7 @@ export function OffertaWizard({
       {passo === "verifica" ? (
         <DocumentReviewForm
           domain={domain}
+          uiV2Enabled={uiV2Enabled}
           siteId={siteId}
           form={form}
           initialDocumento={form.getValues()}

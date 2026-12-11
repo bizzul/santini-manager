@@ -27,7 +27,7 @@ import {
   type VoiceDocumentPrefill,
 } from "@/lib/voice-document-prefill";
 import type { DocumentTemplate } from "@/lib/documenti/template-types";
-import type { DocumentTypeId } from "@/lib/documenti/document-types";
+import type { AnyDocumentTypeId, DocumentTypeId } from "@/lib/documenti/document-types";
 import { DocumentReviewForm } from "./document-review-form";
 import { OffertaWizard } from "./offerta-wizard";
 import {
@@ -53,7 +53,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getTipoDocumentoLabel } from "@/lib/documenti/template-types";
 import { DocumentPreview } from "@/components/documenti/document-preview";
-import { isCommercialType } from "@/lib/documenti/document-types";
+import { isCommercialType, templateDocumentTypeOf } from "@/lib/documenti/document-types";
 import { formatSwissAmount } from "@/lib/format-swiss-number";
 
 interface RigaDb {
@@ -107,7 +107,7 @@ export interface DocumentoListItem {
 
 /** Generatore aperto dalla scheda progetto (UI v2) con progetto e cliente già scelti. */
 export interface ProjectDocumentPrefill {
-  tipoDocumento: DocumentTypeId;
+  tipoDocumento: AnyDocumentTypeId;
   taskId: number;
   unique_code: string;
   name: string;
@@ -123,6 +123,8 @@ interface DocumentiPageClientProps {
   clients: ClienteOption[];
   suppliers: FornitoreOption[];
   offers: OffertaOption[];
+  /** `ui_v2_enabled` dello spazio: tipi fattura d'acconto e finale negli elenchi. */
+  uiV2Enabled?: boolean;
 }
 
 type Step = "list" | "create" | "review" | "view";
@@ -190,6 +192,7 @@ export function DocumentiPageClient({
   clients,
   suppliers,
   offers,
+  uiV2Enabled = false,
 }: DocumentiPageClientProps) {
   const { toast } = useToast();
   const [step, setStep] = useState<Step>("list");
@@ -207,7 +210,7 @@ export function DocumentiPageClient({
   const [voicePrefill, setVoicePrefill] =
     useState<VoiceDocumentPrefill | null>(null);
   const [projectInitial, setProjectInitial] = useState<{
-    tipoDocumento: DocumentTypeId;
+    tipoDocumento: AnyDocumentTypeId;
     destinatario?: DestinatarioInput;
     oggetto: string;
     taskId: number;
@@ -349,6 +352,7 @@ export function DocumentiPageClient({
         <PageContent className="max-w-none">
           <DocumentReviewForm
             domain={domain}
+            uiV2Enabled={uiV2Enabled}
             siteId={siteId}
             initialDocumento={documentoGenerato}
             templatesByType={templatesByType}
@@ -390,7 +394,7 @@ export function DocumentiPageClient({
         <PageContent variant="narrow">
           <DocumentPreview
             documento={previewDoc}
-            template={templatesByType[viewDocumento.tipo_documento]}
+            template={templatesByType[templateDocumentTypeOf(viewDocumento.tipo_documento)]}
             numero={viewDocumento.numero}
             dataDocumento={new Date(viewDocumento.created_at).toLocaleDateString(
               "it-CH",
@@ -426,6 +430,7 @@ export function DocumentiPageClient({
           {projectInitial ? (
             <DocumentCreateForm
               domain={domain}
+              uiV2Enabled={uiV2Enabled}
               siteId={siteId}
               clients={clients}
               suppliers={suppliers}
@@ -440,6 +445,7 @@ export function DocumentiPageClient({
           ) : !voicePrefill ? (
             <OffertaWizard
               domain={domain}
+              uiV2Enabled={uiV2Enabled}
               siteId={siteId}
               clients={clients}
               suppliers={suppliers}
@@ -454,6 +460,7 @@ export function DocumentiPageClient({
           ) : (
           <DocumentCreateForm
             domain={domain}
+            uiV2Enabled={uiV2Enabled}
             siteId={siteId}
             clients={clients}
             suppliers={suppliers}
