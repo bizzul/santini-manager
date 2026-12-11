@@ -190,6 +190,30 @@ Controlli:
   verifica, non il generatore v2 dal passo 1. Il collegamento tra elenco e
   generatore resta un punto aperto.
 
+### Ritocchi prima del merge (11.12.2026)
+
+- **Card spostata a mano** (commit `91bd843`). Risalvando un'offerta dal
+  generatore v2, la card collegata (`task_id` del documento) si aggiorna
+  qualunque sia la sua colonna: titolo, valore, cliente e indirizzo se
+  scritto.
+  - La colonna non cambia mai.
+  - «Bozza» non lo tocca più il generatore. Lo toglie solo lo spostamento
+    della card, come oggi.
+  - Quindi un'offerta salvata come definitiva nella colonna Elaborazione
+    resta «Bozza» finché la card non si sposta.
+  - Questo sostituisce il primo punto di «Da sapere» qui sopra.
+- **«Modifica» di un'offerta in bozza** (commit `48e5983`). Con
+  `ui_v2_enabled`, «Modifica» dall'elenco Documenti riapre il generatore v2
+  su quel documento.
+  - Il passo 1 riparte dai dati salvati: cliente, «Vostro riferimento»,
+    oggetto, progetto. Posizioni e condizioni restano.
+  - «Salva bozza» e il salvataggio definitivo aggiornano lo stesso documento
+    e la stessa card.
+  - Offerte definitive e altri tipi aprono il modulo di verifica di oggi.
+  - Con v2 spento non cambia nulla.
+  - Test: `documenti-modifica-bozza-v2.test.tsx` e
+    `offerta-wizard-bozza-v2.test.tsx`.
+
 ## Prova aggiuntiva: IBAN normale e riferimento SCOR — commit `a598475`
 
 È una fattura d'acconto v2 generata dalla fixture ZZTEST con IBAN

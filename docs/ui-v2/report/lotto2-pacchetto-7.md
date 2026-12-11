@@ -74,11 +74,15 @@ In entrambe le colonne: 2 suite e 7 test saltati.
 
 ## Punti aperti
 
-- **Quando l'acconto è fatto**: oggi basta un incasso, anche parziale. In
-  alternativa si aspetta il saldo dell'acconto con `riepilogoIncassi`. Lo
-  decide Matteo.
+- **Quando l'acconto è fatto**: deciso (commit `fd8217c`). Fatto solo
+  quando tutte le fatture d'acconto emesse sono pagate per intero.
+  - Una fattura è pagata quando gli incassi non annullati sono almeno il
+    totale, con una tolleranza di 0.05 CHF.
+  - Con un pagamento parziale il passo resta in corso con «Incassato
+    1'000.00 di 5'983.34».
 - **Dopo l'applicazione**:
-  - leggere gli incassi in `getProjectSheetData`;
+  - leggere gli incassi (e `totale_chf` dei documenti) in
+    `getProjectSheetData`;
   - una schermata per registrarli;
   - poi la riconciliazione sul riferimento QR/SCOR, che porta il numero
     fattura.
@@ -86,4 +90,3 @@ In entrambe le colonne: 2 suite e 7 test saltati.
   - il metodo IVA della finale;
   - la % di acconto di default;
   - la numerazione per progetto;
-  - «Modifica» di una bozza dall'elenco, che non apre ancora il generatore v2.
