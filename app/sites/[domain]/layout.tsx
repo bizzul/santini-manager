@@ -29,7 +29,11 @@ import {
   SITE_THEME_SETTING_KEY,
 } from "@/lib/site-theme";
 import { SiteThemeStyle } from "@/components/site-theme-style";
-import { SiteUiVersion, SiteUiVersionScript } from "@/components/site-ui-version";
+import {
+  SiteUiVersion,
+  SiteUiVersionScript,
+  UiV2Provider,
+} from "@/components/site-ui-version";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { getCommandDeckEnabledForSite } from "@/lib/command-deck-settings.server";
 import { getSupportBotEnabledForSite } from "@/lib/support/settings.server";
@@ -242,6 +246,7 @@ export default async function SiteLayout({
     }
 
     return (
+      <UiV2Provider enabled={uiV2Enabled}>
       <KanbanModalProvider>
         <QuickActionsProvider>
           <SidebarProvider defaultOpen={defaultOpen}>
@@ -287,6 +292,7 @@ export default async function SiteLayout({
           </SidebarProvider>
         </QuickActionsProvider>
       </KanbanModalProvider>
+      </UiV2Provider>
     );
   } catch (error) {
     // Re-throw redirect/notFound errors so Next.js can handle them properly

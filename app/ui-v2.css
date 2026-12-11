@@ -63,24 +63,59 @@
       popover), che vengono montati dentro body.
    -------------------------------------------------------------------------- */
 html[data-ui="v2"] body {
-  /* Scala Tailwind +1px (12→13, 14→15, 16→17) */
-  --text-xs: 0.8125rem;
-  --text-sm: 0.9375rem;
-  --text-base: 1.0625rem;
-  /* Scala FDM +1px */
-  --text-caption: 0.8125rem;
-  --text-body-sm: 0.875rem;
-  --text-body: 0.9375rem;
+  /* Scala v2 lotto 1 (11.12.2026): corpo 16, secondario 14, controlli
+     densi 15, nessun testo sotto i 14 px. Sostituisce il "+1px" di ottobre. */
+  --text-xs: 0.875rem;      /* 14 */
+  --text-sm: 0.9375rem;     /* 15 */
+  --text-base: 1rem;        /* 16 */
+  --text-caption: 0.875rem; /* 14 */
+  --text-body-sm: 0.875rem; /* 14 */
+  --text-body: 1rem;        /* 16 */
 
-  --radius-card: 0.75rem;
+  /* Token di scala v2, usati dai componenti nuovi (cartelle v2/). */
+  --v2-fs-secondary: 0.875rem;  /* testo secondario, intestazioni tabella */
+  --v2-fs-control: 0.9375rem;   /* controlli nelle schede dense */
+  --v2-fs-body: 1rem;           /* corpo */
+  --v2-fs-card-title: 1.125rem; /* titolo di card */
+  --v2-fs-page-title: 1.625rem; /* titolo di pagina */
+  --v2-fs-figure: 1.875rem;     /* numeri in evidenza */
+
+  --radius-card: 0.75rem;    /* 12 px */
+  --radius-control: 0.5rem;  /* 8 px */
+
+  /* Bordo dei controlli (campi, pulsanti secondari, filtri).
+     Tema chiaro e preset chiari: lo stesso colore dei campi del tema. */
+  --control-border: var(--input);
+
+  /* Superfici del modello a tabella, derivate dai colori dello spazio:
+     seguono ogni preset senza colori fissi. */
+  --v2-accent: hsl(var(--focus-ring));
+  --v2-divider: hsl(var(--border));
+  --v2-head-bg: color-mix(in srgb, hsl(var(--muted)) 55%, hsl(var(--card)));
+  --v2-row-hover: color-mix(in srgb, hsl(var(--foreground)) 4%, hsl(var(--card)));
+  --v2-row-selected: color-mix(in srgb, hsl(var(--focus-ring)) 10%, hsl(var(--card)));
+  --v2-field-bg: hsl(var(--background));
+  --v2-control-bg: hsl(var(--card));
+  --v2-skeleton: color-mix(in srgb, hsl(var(--foreground)) 12%, hsl(var(--card)));
+}
+
+/* Tema scuro: bordo controlli #2B303A sul tema scuro predefinito, fili quasi
+   neri tra le righe, superfici dei controlli un tono sotto la card. */
+html[data-ui="v2"].dark body {
+  --control-border: 220 15% 19.8%; /* #2B303A */
+  --v2-divider: color-mix(in srgb, #000 75%, hsl(var(--card)));
+  --v2-head-bg: color-mix(in srgb, #000 15%, hsl(var(--card)));
+  --v2-row-hover: color-mix(in srgb, #fff 4%, hsl(var(--card)));
+  --v2-field-bg: color-mix(in srgb, #000 50%, hsl(var(--card)));
+  --v2-control-bg: color-mix(in srgb, #000 25%, hsl(var(--card)));
 }
 
 /* Dimensioni arbitrarie text-[Npx]: generano px letterali che non seguono i
-   token, le alziamo di 1px (stesso meccanismo usato in Matris Tera). */
-html[data-ui="v2"] [class*="text-[9px]"] { font-size: 10px; }
-html[data-ui="v2"] [class*="text-[10px]"] { font-size: 11px; }
-html[data-ui="v2"] [class*="text-[11px]"] { font-size: 12px; }
-html[data-ui="v2"] [class*="text-[12px]"] { font-size: 13px; }
+   token; sotto v2 nessun testo scende sotto i 14 px. */
+html[data-ui="v2"] [class*="text-[9px]"],
+html[data-ui="v2"] [class*="text-[10px]"],
+html[data-ui="v2"] [class*="text-[11px]"],
+html[data-ui="v2"] [class*="text-[12px]"],
 html[data-ui="v2"] [class*="text-[13px]"] { font-size: 14px; }
 
 /* --------------------------------------------------------------------------
@@ -227,4 +262,87 @@ html[data-ui="v2"] .fdm-kanban-card[data-time-state="critical"] .fdm-kanban-badg
 /* Barra progresso: binario neutro del tema, riempimento verde invariato */
 html[data-ui="v2"] .fdm-kanban-card:not([data-invoicing]) .fdm-kanban-progress {
   background-color: hsl(var(--muted));
+}
+
+/* --------------------------------------------------------------------------
+   6. Modello di pagina a tabella (lotto 1, components/table/v2/).
+      Righe 46 px con una riga di testo, 56–60 con due; al passaggio del
+      mouse la riga si schiarisce; intestazione fissa durante lo scorrimento.
+   -------------------------------------------------------------------------- */
+html[data-ui="v2"] .v2-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--v2-fs-body);
+}
+html[data-ui="v2"] .v2-table th,
+html[data-ui="v2"] .v2-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--v2-divider);
+  text-align: left;
+  vertical-align: middle;
+}
+html[data-ui="v2"] .v2-table tbody tr {
+  height: 46px;
+}
+html[data-ui="v2"] .v2-table tbody th {
+  font-weight: 400;
+}
+html[data-ui="v2"] .v2-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--v2-head-bg);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--v2-fs-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+html[data-ui="v2"] .v2-table tbody tr:hover > th,
+html[data-ui="v2"] .v2-table tbody tr:hover > td {
+  background: var(--v2-row-hover);
+}
+html[data-ui="v2"] .v2-table tbody tr[data-state="selected"] > th,
+html[data-ui="v2"] .v2-table tbody tr[data-state="selected"] > td {
+  background: var(--v2-row-selected);
+}
+html[data-ui="v2"] .v2-table tbody tr:last-child > th,
+html[data-ui="v2"] .v2-table tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* Badge di stato tenui (token --status-*-soft/fg) */
+html[data-ui="v2"] .v2-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid hsl(var(--status-draft-fg) / 0.2);
+  background: hsl(var(--status-draft-soft));
+  color: hsl(var(--status-draft-fg));
+  font-size: var(--v2-fs-secondary);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+html[data-ui="v2"] .v2-badge[data-tone="late"] { background: hsl(var(--status-late-soft)); color: hsl(var(--status-late-fg)); border-color: hsl(var(--status-late-fg) / 0.25); }
+html[data-ui="v2"] .v2-badge[data-tone="waiting"] { background: hsl(var(--status-waiting-soft)); color: hsl(var(--status-waiting-fg)); border-color: hsl(var(--status-waiting-fg) / 0.25); }
+html[data-ui="v2"] .v2-badge[data-tone="done"] { background: hsl(var(--status-done-soft)); color: hsl(var(--status-done-fg)); border-color: hsl(var(--status-done-fg) / 0.25); }
+html[data-ui="v2"] .v2-badge[data-tone="progress"] { background: hsl(var(--status-progress-soft)); color: hsl(var(--status-progress-fg)); border-color: hsl(var(--status-progress-fg) / 0.25); }
+html[data-ui="v2"] .v2-badge[data-tone="invoiced"] { background: hsl(var(--status-invoiced-soft)); color: hsl(var(--status-invoiced-fg)); border-color: hsl(var(--status-invoiced-fg) / 0.25); }
+
+/* Righe segnaposto dello stato di caricamento */
+html[data-ui="v2"] .v2-skeleton-bar {
+  display: block;
+  height: 14px;
+  border-radius: 6px;
+  background: var(--v2-skeleton);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-ui="v2"] .v2-skeleton-bar {
+    animation: v2-pulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes v2-pulse {
+  50% { opacity: 0.55; }
 }
