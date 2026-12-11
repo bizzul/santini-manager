@@ -12,6 +12,8 @@ import CategorieOfferteChart from "@/components/dashboard/vendita/CategorieOffer
 import PipelineTrendChart from "@/components/dashboard/vendita/PipelineTrendChart";
 import AlertOfferte from "@/components/dashboard/vendita/AlertOfferte";
 import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { DashboardPageV2, DashboardGridV2 } from "@/components/dashboard/v2/dashboard-page-v2";
 
 export async function generateMetadata({
   params,
@@ -67,6 +69,28 @@ export default async function VenditaDashboardPage({
 
   // Fetch real dashboard data
   const dashboardData = await fetchVenditaDashboardData(siteContext.siteId);
+
+  // UI v2: impianto del mockup 13; sotto, la pagina di oggi.
+  if (await getUiV2EnabledForSite(siteContext.siteId)) {
+    return (
+      <DashboardPageV2
+        tabs={<DashboardTabs />}
+        title={verticalProfile.pageCopy.salesTitle}
+        subtitle={verticalProfile.pageCopy.salesSubtitle}
+      >
+        <OfferStatusCards
+          data={dashboardData.offerStatus}
+          kanbanIdentifier={dashboardData.offerKanbanIdentifier}
+          domain={domain}
+        />
+        <DashboardGridV2>
+          <CategorieOfferteChart data={dashboardData.categoriesData} />
+          <PipelineTrendChart data={dashboardData.pipelineTrend} />
+        </DashboardGridV2>
+        <AlertOfferte data={dashboardData.alerts} />
+      </DashboardPageV2>
+    );
+  }
 
   return (
     <PageLayout>

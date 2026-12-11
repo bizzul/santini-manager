@@ -13,6 +13,8 @@ import {
   ProduzioneStatusCards,
 } from "@/components/dashboard/produzione";
 import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { DashboardPageV2 } from "@/components/dashboard/v2/dashboard-page-v2";
 
 export async function generateMetadata({
   params,
@@ -63,6 +65,28 @@ export default async function ProduzioneDashboardPage({
 
   // Fetch production dashboard data
   const dashboardData = await fetchProduzioneDashboardData(siteContext.siteId);
+
+  // UI v2: impianto del mockup 14; sotto, la pagina di oggi.
+  if (await getUiV2EnabledForSite(siteContext.siteId)) {
+    return (
+      <DashboardPageV2
+        tabs={<DashboardTabs />}
+        title={verticalProfile.pageCopy.productionTitle}
+        subtitle={verticalProfile.pageCopy.productionSubtitle}
+      >
+        {dashboardData.hasProduzionCategory && dashboardData.kanbanStatus.length > 0 && (
+          <ProduzioneStatusCards data={dashboardData.kanbanStatus} domain={domain} />
+        )}
+        <ProduzioneCalendarWeeklySummary
+          data={dashboardData.calendarWeeklySummary}
+          productCategories={dashboardData.productWorkload}
+        />
+        {dashboardData.hasProduzionCategory && (
+          <ProduzioneProductWorkloadChart data={dashboardData.productWorkload} />
+        )}
+      </DashboardPageV2>
+    );
+  }
 
   return (
     <PageLayout>
