@@ -27,11 +27,12 @@ import {
   type VoiceDocumentPrefill,
 } from "@/lib/voice-document-prefill";
 import type { DocumentTemplate } from "@/lib/documenti/template-types";
-import type { DocumentTypeId } from "@/lib/documenti/document-types";
+import type { AnyDocumentTypeId, DocumentTypeId } from "@/lib/documenti/document-types";
 import { DocumentReviewForm } from "./document-review-form";
 import { OffertaWizard } from "./offerta-wizard";
 import {
   DocumentCreateForm,
+  destinatarioFromCliente,
   type ClienteOption,
   type FornitoreOption,
   type OffertaOption,
@@ -52,8 +53,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getTipoDocumentoLabel } from "@/lib/documenti/template-types";
 import { DocumentPreview } from "@/components/documenti/document-preview";
-import { isCommercialType } from "@/lib/documenti/document-types";
+import { isCommercialType, templateDocumentTypeOf } from "@/lib/documenti/document-types";
 import { formatSwissAmount } from "@/lib/format-swiss-number";
+import type { DocumentProjectV2 } from "@/lib/documenti/list-v2/documenti-list";
+import { DocumentiListV2 } from "./v2/documenti-list-v2";
+import { draftDaDocumento, draftWithCliente, emptyDraftV2 } from "@/lib/documenti/generatore-v2";
 
 interface RigaDb {
   descrizione: string;
@@ -104,7 +108,28 @@ export interface DocumentoListItem {
   righe_documento: RigaDb[] | null;
 }
 
+/** Generatore aperto dalla scheda progetto (UI v2) con progetto e cliente già scelti. */
+export interface ProjectDocumentPrefill {
+  tipoDocumento: AnyDocumentTypeId;
+  taskId: number;
+  unique_code: string;
+  name: string;
+  clientId: number | null;
+}
+
+/**
+ * Strada unica della nuova offerta (UI v2, L2-6): generatore aperto dal
+ * Kanban Offerte o dalla scheda cliente, senza progetto (la card nasce al
+ * salvataggio), con il cliente già scelto se c'è.
+ */
+export interface NewDocumentPrefill {
+  tipoDocumento: AnyDocumentTypeId;
+  clientId: number | null;
+}
+
 interface DocumentiPageClientProps {
+  projectPrefill?: ProjectDocumentPrefill | null;
+  newPrefill?: NewDocumentPrefill | null;
   domain: string;
   siteId: string;
   templatesByType: Record<DocumentTypeId, DocumentTemplate>;
@@ -112,6 +137,16 @@ interface DocumentiPageClientProps {
   clients: ClienteOption[];
   suppliers: FornitoreOption[];
   offers: OffertaOption[];
+  /** `ui_v2_enabled` dello spazio: tipi fattura d'acconto e finale negli elenchi. */
+  uiV2Enabled?: boolean;
+  /** Solo con UI v2: progetti collegati ai documenti (codice e «Kanban · Colonna»). */
+  documentiProjects?: Record<number, DocumentProjectV2>;
+  /**
+   * Con DOCUMENTI_LAYOUT_V2_FORCE=1 (solo in locale, dove .env.local punta
+   * alla produzione) i pulsanti PDF dell'elenco v2 aprono solo l'anteprima:
+   * nessun salvataggio nello storage né nel progetto.
+   */
+  pdfSoloAnteprima?: boolean;
 }
 
 type Step = "list" | "create" | "review" | "view";
@@ -171,6 +206,8 @@ function dbToDocumentoArricchito(doc: DocumentoListItem): DocumentoArricchito {
 }
 
 export function DocumentiPageClient({
+  projectPrefill = null,
+  newPrefill = null,
   domain,
   siteId,
   templatesByType,
@@ -178,6 +215,9 @@ export function DocumentiPageClient({
   clients,
   suppliers,
   offers,
+  uiV2Enabled = false,
+  documentiProjects = {},
+  pdfSoloAnteprima = false,
 }: DocumentiPageClientProps) {
   const { toast } = useToast();
   const [step, setStep] = useState<Step>("list");
@@ -190,10 +230,53 @@ export function DocumentiPageClient({
   );
   const [viewDocumento, setViewDocumento] =
     useState<DocumentoListItem | null>(null);
+  // UI v2: offerta in bozza riaperta nel generatore v2 («Modifica» dall'elenco).
+  const [modificaV2, setModificaV2] = useState<{
+    id: string;
+    taskId: number | null;
+    documento: DocumentoArricchito;
+  } | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [documentiList, setDocumentiList] = useState(documenti);
   const [voicePrefill, setVoicePrefill] =
     useState<VoiceDocumentPrefill | null>(null);
+  const [projectInitial, setProjectInitial] = useState<{
+    tipoDocumento: AnyDocumentTypeId;
+    destinatario?: DestinatarioInput;
+    oggetto: string;
+    taskId: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!projectPrefill) return;
+    const client = projectPrefill.clientId
+      ? clients.find((c) => c.id === projectPrefill.clientId)
+      : undefined;
+    const label = getTipoDocumentoLabel(projectPrefill.tipoDocumento);
+    const oggetto = [
+      `${label} N°: ${projectPrefill.unique_code}`,
+      projectPrefill.name && projectPrefill.name !== projectPrefill.unique_code
+        ? projectPrefill.name
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" - ");
+    setProjectInitial({
+      tipoDocumento: projectPrefill.tipoDocumento,
+      destinatario: client ? destinatarioFromCliente(client) : undefined,
+      oggetto,
+      taskId: projectPrefill.taskId,
+    });
+    setStep("create");
+    // Solo all'apertura dalla scheda progetto.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectPrefill]);
+
+  useEffect(() => {
+    if (newPrefill && uiV2Enabled) setStep("create");
+    // Solo all'apertura da Kanban Offerte o scheda cliente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newPrefill]);
 
   useEffect(() => {
     setDocumentiList(documenti);
@@ -239,6 +322,22 @@ export function DocumentiPageClient({
   };
 
   const handleEdit = (doc: DocumentoListItem) => {
+    if (uiV2Enabled && doc.tipo_documento === "OFFERTA" && doc.status === "draft") {
+      const base = dbToDocumentoArricchito(doc);
+      // «Vostro riferimento» sta nel jsonb del destinatario: non va perso.
+      const dest = (doc.destinatario ?? {}) as { riferimento?: string | null; ordine?: string | null };
+      setModificaV2({
+        id: doc.id,
+        taskId: doc.task_id ?? null,
+        documento: {
+          ...base,
+          destinatario: { ...base.destinatario, riferimento: dest.riferimento ?? null, ordine: dest.ordine ?? null },
+        },
+      });
+      setStep("create");
+      return;
+    }
+    setModificaV2(null);
     setDocumentoGenerato(dbToDocumentoArricchito(doc));
     setEditingDocumentoId(doc.id);
     setLinkedTaskId(doc.task_id ?? null);
@@ -278,6 +377,31 @@ export function DocumentiPageClient({
     }
   };
 
+  /** Anteprima del PDF (`?anteprima=1`): nessuna scrittura, si apre in una nuova scheda. */
+  const openPdfAnteprima = async (docId: string) => {
+    setActionLoading(`pdf-${docId}`);
+    const win = window.open("", "_blank");
+    try {
+      const response = await fetch(`/api/documenti/${docId}/pdf?anteprima=1`, {
+        headers: { "x-site-domain": domain },
+      });
+      if (!response.ok) {
+        win?.close();
+        const err = await response.json().catch(() => ({}));
+        toast({ variant: "destructive", description: err.message ?? err.error ?? "Errore PDF" });
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      if (win) win.location.href = url;
+      else window.open(url, "_blank");
+    } catch {
+      win?.close();
+      toast({ variant: "destructive", description: "Anteprima del PDF non disponibile" });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const sendMailto = (doc: DocumentoListItem) => {
     const email = doc.destinatario?.email;
     const subject = encodeURIComponent(
@@ -306,6 +430,7 @@ export function DocumentiPageClient({
         <PageContent className="max-w-none">
           <DocumentReviewForm
             domain={domain}
+            uiV2Enabled={uiV2Enabled}
             siteId={siteId}
             initialDocumento={documentoGenerato}
             templatesByType={templatesByType}
@@ -347,12 +472,94 @@ export function DocumentiPageClient({
         <PageContent variant="narrow">
           <DocumentPreview
             documento={previewDoc}
-            template={templatesByType[viewDocumento.tipo_documento]}
+            template={templatesByType[templateDocumentTypeOf(viewDocumento.tipo_documento)]}
             numero={viewDocumento.numero}
             dataDocumento={new Date(viewDocumento.created_at).toLocaleDateString(
               "it-CH",
               { day: "2-digit", month: "long", year: "numeric" },
             )}
+          />
+        </PageContent>
+      </PageLayout>
+    );
+  }
+
+  // UI v2: generatore v2 (passi 1–2 a due colonne con anteprima), anche
+  // quando si arriva dalla scheda progetto. Il comando vocale resta sul
+  // flusso di oggi.
+  if (step === "create" && uiV2Enabled && !voicePrefill) {
+    const client = projectPrefill?.clientId ? clients.find((c) => c.id === projectPrefill.clientId) : undefined;
+    const newClient = newPrefill?.clientId ? clients.find((c) => c.id === newPrefill.clientId) : undefined;
+    const initialDraft = modificaV2
+      ? draftDaDocumento(modificaV2.documento, {
+          taskId: modificaV2.taskId,
+          progettoCodice: offers.find((o) => o.id === modificaV2.taskId)?.unique_code ?? null,
+        })
+      : projectPrefill
+      ? draftWithCliente(
+          emptyDraftV2({
+            tipoDocumento: projectPrefill.tipoDocumento,
+            oggetto: projectPrefill.name?.trim() || "",
+            taskId: projectPrefill.taskId,
+            progettoCodice: projectPrefill.unique_code || null,
+          }),
+          client,
+        )
+      : newPrefill
+        ? draftWithCliente(emptyDraftV2({ tipoDocumento: newPrefill.tipoDocumento }), newClient)
+        : undefined;
+    return (
+      <PageLayout>
+        <PageHeader
+          title={
+            modificaV2
+              ? "Modifica offerta"
+              : newPrefill?.tipoDocumento === "OFFERTA" && !projectPrefill
+                ? "Nuova offerta"
+                : "Nuovo documento"
+          }
+          subtitle={
+            modificaV2
+              ? "Bozza salvata: i salvataggi aggiornano questo documento e la sua card"
+              : projectPrefill
+                ? `Dal progetto ${projectPrefill.unique_code}`
+                : "Dati a sinistra, anteprima del PDF a destra"
+          }
+          actions={
+            <Button
+              variant="outline"
+              onClick={() => {
+                setModificaV2(null);
+                setStep("list");
+              }}
+            >
+              Torna all&apos;elenco
+            </Button>
+          }
+        />
+        <PageContent className="max-w-none">
+          <OffertaWizard
+            key={modificaV2?.id ?? "nuovo"}
+            domain={domain}
+            uiV2Enabled
+            initialDraft={initialDraft}
+            documentoEsistente={modificaV2 ?? undefined}
+            siteId={siteId}
+            clients={clients}
+            suppliers={suppliers}
+            offers={offers}
+            templatesByType={templatesByType}
+            onCancel={() => {
+              setProjectInitial(null);
+              setModificaV2(null);
+              setStep("list");
+            }}
+            onSaved={() => {
+              setProjectInitial(null);
+              setModificaV2(null);
+              refreshDocumenti();
+              setStep("list");
+            }}
           />
         </PageContent>
       </PageLayout>
@@ -380,9 +587,25 @@ export function DocumentiPageClient({
               storico, dove il testo libero e' il punto di partenza. Senza
               prefill si passa dal wizard, che costruisce prima la struttura
               e porta la nota vocale al passo 3. */}
-          {!voicePrefill ? (
+          {projectInitial ? (
+            <DocumentCreateForm
+              domain={domain}
+              uiV2Enabled={uiV2Enabled}
+              siteId={siteId}
+              clients={clients}
+              suppliers={suppliers}
+              offers={offers}
+              initialValues={projectInitial}
+              onGenerated={handleGenerated}
+              onCancel={() => {
+                setProjectInitial(null);
+                setStep("list");
+              }}
+            />
+          ) : !voicePrefill ? (
             <OffertaWizard
               domain={domain}
+              uiV2Enabled={uiV2Enabled}
               siteId={siteId}
               clients={clients}
               suppliers={suppliers}
@@ -397,6 +620,7 @@ export function DocumentiPageClient({
           ) : (
           <DocumentCreateForm
             domain={domain}
+            uiV2Enabled={uiV2Enabled}
             siteId={siteId}
             clients={clients}
             suppliers={suppliers}
@@ -422,6 +646,41 @@ export function DocumentiPageClient({
           )}
         </PageContent>
       </PageLayout>
+    );
+  }
+
+  // UI v2: elenco nuovo (mockup 24) con le stesse azioni; senza il flag
+  // l'elenco di oggi, invariato.
+  if (uiV2Enabled) {
+    return (
+      <DocumentiListV2
+        documenti={documentiList}
+        projects={documentiProjects}
+        domain={domain}
+        pdfSoloAnteprima={pdfSoloAnteprima}
+        busyDocumentId={
+          actionLoading?.startsWith("pdf-") || actionLoading?.startsWith("regen-")
+            ? actionLoading.replace(/^(pdf|regen)-/, "")
+            : null
+        }
+        actions={{
+          onNew: () => setStep("create"),
+          onView: (doc) => {
+            setViewDocumento(doc);
+            setStep("view");
+          },
+          onDownload: (doc) =>
+            pdfSoloAnteprima
+              ? void openPdfAnteprima(doc.id)
+              : void downloadPdf(doc.id, `${doc.tipo_documento}-${doc.numero ?? doc.id}.pdf`),
+          onRegenerate: (doc) => {
+            void downloadPdf(doc.id);
+            toast({ description: "PDF rigenerato" });
+          },
+          onEdit: handleEdit,
+          onMail: sendMailto,
+        }}
+      />
     );
   }
 

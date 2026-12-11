@@ -23,6 +23,11 @@ interface RowVisualHubProps {
   insight?: RowVisualInsight | null;
   label?: string;
   variant?: RowVisualHubVariant;
+  /**
+   * UI v2: pulsante compatto (icona e numero) al posto del riquadro 56 px.
+   * Stesso riquadro "Documenti e accordi" all'apertura. Assente = invariato.
+   */
+  compact?: boolean;
 }
 
 const emptyInsight: RowVisualInsight = {
@@ -169,6 +174,7 @@ export function RowVisualHub({
   insight,
   label = "Apri sintesi riga",
   variant = "stack",
+  compact = false,
 }: RowVisualHubProps) {
   const normalizedInsight = insight ?? emptyInsight;
   const documentTypes = normalizedInsight.documents.byType.slice(0, 4);
@@ -177,6 +183,16 @@ export function RowVisualHub({
   return (
     <Popover>
       <PopoverTrigger asChild>
+        {compact ? (
+          <button
+            type="button"
+            aria-label={`${label}: ${totalSignals(normalizedInsight)}`}
+            className="inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-control)] px-2 font-medium text-[color:var(--v2-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[hsl(var(--focus-ring))]"
+          >
+            <FileText aria-hidden="true" className="size-4 shrink-0" />
+            <span className="tabular-nums">{totalSignals(normalizedInsight)}</span>
+          </button>
+        ) : (
         <button
           type="button"
           aria-label={label}
@@ -184,6 +200,7 @@ export function RowVisualHub({
         >
           <HubGlyph insight={normalizedInsight} variant={variant} />
         </button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-96 p-0">
         <div className="overflow-hidden rounded-md">

@@ -14,6 +14,8 @@ import {
   FatturazionePeriodFilter,
 } from "@/components/dashboard/fatturazione";
 import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { DashboardPageV2, DashboardGridV2 } from "@/components/dashboard/v2/dashboard-page-v2";
 
 export async function generateMetadata({
   params,
@@ -83,6 +85,30 @@ export default async function FatturazioneDashboardPage({
     siteContext.siteId,
     period,
   );
+
+  // UI v2: impianto del mockup 15; sotto, la pagina di oggi.
+  if (await getUiV2EnabledForSite(siteContext.siteId)) {
+    return (
+      <DashboardPageV2
+        tabs={<DashboardTabs />}
+        title="Dashboard · Fatturazione"
+        subtitle="Fatture da emettere, da incassare e incassi."
+      >
+        <FatturazioneStatusCards
+          data={dashboardData.invoiceStatus}
+          kanbanIdentifier={dashboardData.invoiceKanbanIdentifier}
+          domain={domain}
+        />
+        <DashboardGridV2>
+          <AgingFattureChart
+            data={dashboardData.agingData}
+            invoiceKanbanId={dashboardData.invoiceKanbanId}
+          />
+          <IncassiWeeklyChart data={dashboardData.weeklyTrend} />
+        </DashboardGridV2>
+      </DashboardPageV2>
+    );
+  }
 
   return (
     <PageLayout>

@@ -7,14 +7,31 @@ import { fetchSiteDocumenti } from "@/lib/documenti/fetch-site-documenti";
 import {
   DocumentiPageClient,
   type DocumentoListItem,
+  type NewDocumentPrefill,
+  type ProjectDocumentPrefill,
 } from "./documenti-page-client";
+import {
+  getVisibleDocumentTypes,
+  type AnyDocumentTypeId,
+} from "@/lib/documenti/document-types";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { fetchDocumentiProjects } from "@/lib/documenti/list-v2/documenti-projects.server";
+import { isDocumentiLayoutV2ForcedByEnv } from "@/lib/documenti-layout-settings.server";
+
+/** Tipo richiesto da ?genera=: solo tra quelli visibili (i nuovi solo con UI v2). */
+function isVisibleDocumentTypeId(value: string, uiV2: boolean): value is AnyDocumentTypeId {
+  return getVisibleDocumentTypes({ uiV2 }).some((t) => t.id === value);
+}
 
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ domain: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { domain } = await params;
+  const query = (await searchParams) ?? {};
 
   const userContext = await getUserContext();
   if (!userContext?.user) {
@@ -25,7 +42,7 @@ export default async function Page({
   const supabase = await createClient();
   const serviceClient = createServiceClient();
 
-  const [templatesByType, documentiResult, clientsResult, suppliersResult, offersResult] =
+  const [templatesByType, documentiResult, clientsResult, suppliersResult, offersResult, uiV2Enabled] =
     await Promise.all([
       getSiteDocumentTemplatesByType(siteId),
       fetchSiteDocumenti(serviceClient, siteId).catch((error) => {
@@ -53,6 +70,7 @@ export default async function Page({
         .eq("task_type", "OFFERTA")
         .eq("archived", false)
         .order("created_at", { ascending: false }),
+      getUiV2EnabledForSite(siteId),
     ]);
 
   const offers = (offersResult.data ?? []).map((offer) => {
@@ -78,8 +96,59 @@ export default async function Page({
     };
   });
 
+  // Solo con UI v2: progetti collegati per la colonna «Progetto» dell'elenco.
+  const documentiProjects = uiV2Enabled
+    ? await fetchDocumentiProjects(
+        supabase,
+        siteId,
+        (documentiResult as Array<{ task_id?: number | null }>)
+          .map((d) => d.task_id)
+          .filter((id): id is number => typeof id === "number"),
+      ).catch(() => ({}))
+    : undefined;
+
+  // Generatore aperto dalla scheda progetto (UI v2): ?genera=TIPO&progetto=ID&cliente=ID
+  const generaParam = typeof query.genera === "string" ? query.genera : null;
+  const progettoParam = typeof query.progetto === "string" ? Number(query.progetto) : NaN;
+  const clienteParam = typeof query.cliente === "string" ? Number(query.cliente) : NaN;
+  let projectPrefill: ProjectDocumentPrefill | null = null;
+  if (generaParam && isVisibleDocumentTypeId(generaParam, uiV2Enabled) && Number.isFinite(progettoParam)) {
+    const { data: project } = await supabase
+      .from("Task")
+      .select("id, unique_code, name, clientId")
+      .eq("site_id", siteId)
+      .eq("id", progettoParam)
+      .maybeSingle();
+    if (project) {
+      projectPrefill = {
+        tipoDocumento: generaParam,
+        taskId: project.id as number,
+        unique_code: (project.unique_code as string | null) ?? "",
+        name: (project.name as string | null) ?? "",
+        clientId: Number.isFinite(clienteParam)
+          ? clienteParam
+          : ((project.clientId as number | null) ?? null),
+      };
+    }
+  }
+
+  // Strada unica della nuova offerta (UI v2): ?genera=OFFERTA[&cliente=ID]
+  // dal Kanban Offerte o dalla scheda cliente; la card nasce al salvataggio.
+  let newPrefill: NewDocumentPrefill | null = null;
+  if (
+    uiV2Enabled &&
+    !projectPrefill &&
+    generaParam &&
+    !Number.isFinite(progettoParam) &&
+    isVisibleDocumentTypeId(generaParam, uiV2Enabled)
+  ) {
+    newPrefill = { tipoDocumento: generaParam, clientId: Number.isFinite(clienteParam) ? clienteParam : null };
+  }
+
   return (
     <DocumentiPageClient
+      projectPrefill={projectPrefill}
+      newPrefill={newPrefill}
       domain={domain}
       siteId={siteId}
       templatesByType={templatesByType}
@@ -87,6 +156,9 @@ export default async function Page({
       clients={clientsResult.data ?? []}
       suppliers={suppliersResult.data ?? []}
       offers={offers}
+      uiV2Enabled={uiV2Enabled}
+      documentiProjects={documentiProjects}
+      pdfSoloAnteprima={uiV2Enabled && isDocumentiLayoutV2ForcedByEnv()}
     />
   );
 }

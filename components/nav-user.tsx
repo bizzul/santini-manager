@@ -34,6 +34,7 @@ import Link from "next/link";
 import { useLogout } from "@/hooks/use-logout";
 import { useSiteId } from "@/hooks/use-site-id";
 import { useAssistantVisibility } from "@/hooks/use-assistant-visibility";
+import { SHOW_AI_ASSISTANTS } from "@/lib/feature-visibility";
 import { ManagerGuideMascot, useManagerGuide } from "@/components/manager-guide";
 import { useT } from "@/components/i18n/i18n-provider";
 
@@ -163,12 +164,14 @@ export const NavUser = memo(function NavUser({
               >
                 Mostra guida all&apos;accesso
               </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={assistantVisible}
-                onCheckedChange={(checked) => setAssistantVisible(checked === true)}
-              >
-                Mostra assistente
-              </DropdownMenuCheckboxItem>
+              {SHOW_AI_ASSISTANTS ? (
+                <DropdownMenuCheckboxItem
+                  checked={assistantVisible}
+                  onCheckedChange={(checked) => setAssistantVisible(checked === true)}
+                >
+                  Mostra assistente
+                </DropdownMenuCheckboxItem>
+              ) : null}
               <DropdownMenuItem asChild>
                 <Link href="/pwa/home" className="w-full cursor-pointer">
                   <Smartphone />

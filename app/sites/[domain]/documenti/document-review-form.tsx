@@ -37,9 +37,10 @@ import {
 } from "@/lib/documenti/calcolo-totali";
 import { assignArtCodes } from "@/lib/documenti/art-codes";
 import {
-  DOCUMENT_TYPES,
   getDocumentTypeConfig,
+  getVisibleDocumentTypes,
   isLetterType,
+  templateDocumentTypeOf,
 } from "@/lib/documenti/document-types";
 import {
   Select,
@@ -75,6 +76,12 @@ interface DocumentReviewFormProps {
   taskId?: number | null;
   onBack: () => void;
   onSaved?: () => void;
+  /** Con UI v2 l'elenco dei tipi comprende fattura d'acconto e finale. */
+  uiV2Enabled?: boolean;
+  /** Generatore v2: «Salva» spento con questo messaggio (es. cliente scritto a mano). */
+  saveBlockedReason?: string | null;
+  /** Generatore v2: campi in più della richiesta (`origine`, `stato`). */
+  extraSaveBody?: Record<string, unknown>;
 }
 
 export function DocumentReviewForm({
@@ -87,6 +94,9 @@ export function DocumentReviewForm({
   taskId,
   onBack,
   onSaved,
+  uiV2Enabled = false,
+  saveBlockedReason = null,
+  extraSaveBody,
 }: DocumentReviewFormProps) {
   const { toast } = useToast();
   const router = useRouter();
@@ -116,7 +126,7 @@ export function DocumentReviewForm({
 
   const template = useMemo(
     () =>
-      templatesByType[watched.tipoDocumento as DocumentTypeId] ??
+      templatesByType[templateDocumentTypeOf(watched.tipoDocumento)] ??
       templatesByType.OFFERTA,
     [templatesByType, watched.tipoDocumento],
   );
@@ -152,6 +162,7 @@ export function DocumentReviewForm({
         },
         body: JSON.stringify({
           ...values,
+          ...extraSaveBody,
           sourceText,
           documentoId: documentoId ?? undefined,
           taskId: taskId ?? undefined,
@@ -399,7 +410,7 @@ export function DocumentReviewForm({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {DOCUMENT_TYPES.map((t) => (
+                      {getVisibleDocumentTypes({ uiV2: uiV2Enabled }).map((t) => (
                         <SelectItem key={t.id} value={t.id}>
                           {t.label}
                         </SelectItem>
@@ -500,12 +511,18 @@ export function DocumentReviewForm({
                   Ho quotato a mano le posizioni segnalate
                 </label>
               ) : null}
+              {saveBlockedReason ? (
+                <p role="alert" className="ml-auto text-sm text-destructive">
+                  {saveBlockedReason}
+                </p>
+              ) : null}
               <Button
                 type="submit"
-                className={`ml-auto ${OW.btnPrimary}`}
+                className={`${saveBlockedReason ? "" : "ml-auto "}${OW.btnPrimary}`}
                 disabled={
                   form.formState.isSubmitting ||
                   exportBloccato ||
+                  Boolean(saveBlockedReason) ||
                   !isDocumentTemplateConfigured(template)
                 }
               >

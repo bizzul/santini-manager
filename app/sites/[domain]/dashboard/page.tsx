@@ -19,6 +19,9 @@ import DepartmentWorkloadChart from "@/components/dashboard/DepartmentWorkloadCh
 import LatestNotifications from "@/components/dashboard/LatestNotifications";
 import { MagicDashboard3DLauncher } from "@/components/dashboard-3d/MagicDashboard3DLauncher";
 import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { DashboardPageV2, DashboardGridV2 } from "@/components/dashboard/v2/dashboard-page-v2";
+import { SHOW_MAGIC_DASHBOARD } from "@/lib/feature-visibility";
 
 export async function generateMetadata({
   params,
@@ -95,6 +98,40 @@ export default async function SiteDashboardPage({
   // Momentum entities (eventi, fornitori, location, offerte) for the map layers.
   const momentumMapData = await fetchMapData(siteContext.siteId);
 
+  // UI v2: stesso contenuto, impianto del mockup 12; sotto, la pagina di oggi.
+  if (await getUiV2EnabledForSite(siteContext.siteId)) {
+    return (
+      <>
+        <DashboardPageV2
+          tabs={<DashboardTabs initialVerticalProfile={verticalProfile} />}
+          title={verticalProfile.pageCopy.dashboardOverviewTitle}
+          subtitle={verticalProfile.pageCopy.dashboardOverviewSubtitle}
+        >
+          <KPICards data={dashboardData} domain={domain} />
+          <ActiveProjectsMapCard
+            mapHeightPx={640}
+            domain={domain}
+            projects={dashboardData.activeProjectLocations}
+            highlightCountries={highlightCountries}
+            momentumData={momentumMapData}
+          />
+          <DashboardGridV2>
+            <PipelineChart data={dashboardData} />
+            <DepartmentWorkloadChart data={dashboardData} />
+          </DashboardGridV2>
+          <LatestNotifications siteId={siteContext.siteId} />
+        </DashboardPageV2>
+        {SHOW_MAGIC_DASHBOARD ? (
+          <MagicDashboard3DLauncher
+            domain={domain}
+            siteId={siteContext.siteId}
+            userId={userContext.userId || userContext.user.id}
+          />
+        ) : null}
+      </>
+    );
+  }
+
   return (
     <PageLayout>
       <DashboardTabs initialVerticalProfile={verticalProfile} />
@@ -119,11 +156,13 @@ export default async function SiteDashboardPage({
           <LatestNotifications siteId={siteContext.siteId} />
         </div>
       </PageContent>
-      <MagicDashboard3DLauncher
-        domain={domain}
-        siteId={siteContext.siteId}
-        userId={userContext.userId || userContext.user.id}
-      />
+      {SHOW_MAGIC_DASHBOARD ? (
+        <MagicDashboard3DLauncher
+          domain={domain}
+          siteId={siteContext.siteId}
+          userId={userContext.userId || userContext.user.id}
+        />
+      ) : null}
     </PageLayout>
   );
 }

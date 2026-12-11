@@ -91,6 +91,7 @@ import {
 } from "@/lib/offers";
 import {
   CARD_FIELD_LABELS,
+  UI_V2_ONLY_CARD_FIELDS,
   DEFAULT_CARD_FIELD_CONFIG,
   type CardDisplayField,
   type CardDisplayMode,
@@ -116,6 +117,10 @@ import {
 import { isArchivedSellCategoryName } from "@/lib/sell-product-active";
 import { cn } from "@/lib/utils";
 import { FattureOutSummaryPrintButton } from "./FattureOutSummaryPrintButton";
+import { useUiV2 } from "@/components/site-ui-version";
+import Link from "next/link";
+import { newOfferHref } from "@/lib/documenti/generatore-v2";
+import { columnSummaryV2, cardValueV2 } from "@/lib/ui-v2/kanban-card";
 
 /** Totali colonna in migliaia con separatore svizzero: 1525180 -> "1'525.18 K". */
 function formatThousandsK(value: string | number): string {
@@ -174,6 +179,7 @@ const Column = ({
   cardFieldConfig,
   sortMode = "default",
 }: any) => {
+  const uiV2 = useUiV2();
   const [isMovingTask, setIsMovingTask] = useState(false);
   const [modalCreate, setModalCreate] = useState(false);
   const [modalCreateOffer, setModalCreateOffer] = useState(false);
@@ -579,8 +585,18 @@ const Column = ({
                 Scadute
               </button>
             )}
-            {/* Create button - full project sheet for offer kanbans */}
-            {isOfferKanban && (isCreationColumn || isTodoColumn) ? (
+            {/* UI v2: strada unica, «Nuova offerta» apre il generatore e la
+                card nasce col documento. Flag spento: scheda progetto di oggi. */}
+            {uiV2 && isOfferKanban && (isCreationColumn || isTodoColumn) && domain ? (
+              <Link
+                href={newOfferHref(domain)}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border bg-red-600 text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                title="Crea nuova offerta"
+                aria-label="Crea nuova offerta"
+              >
+                <Plus className="h-4 w-4" />
+              </Link>
+            ) : isOfferKanban && (isCreationColumn || isTodoColumn) ? (
               <Dialog
                 open={modalCreateOffer}
                 onOpenChange={setModalCreateOffer}
@@ -676,7 +692,13 @@ const Column = ({
               ) : null}
           </div>
         </div>
-        {/* Column stats - different display for offer kanbans */}
+        {/* UI v2: una riga sola (numero e valore). Le colonne fatture con i
+            filtri Pronte / Scadute tengono i loro contatori. */}
+        {uiV2 && !isFattureToDoColumn && !isFattureInviataColumn ? (
+          <p className="fdm-v2-col-summary mt-1 text-[length:var(--v2-fs-secondary)] text-muted-foreground">
+            {columnSummaryV2(isOfferKanban ? totalOffers : totalTasks, Boolean(isOfferKanban), totalColumn)}
+          </p>
+        ) : (
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
           {isOfferKanban ? (
             <>
@@ -807,6 +829,7 @@ const Column = ({
             </>
           )}
         </div>
+        )}
       </div>
       <div
         className={`flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-3 py-3 ${
@@ -867,6 +890,7 @@ function KanbanBoardInner({
   domain,
 }: KanbanBoardTypes) {
   const router = useRouter();
+  const uiV2 = useUiV2();
   const searchParams = useSearchParams();
   const sortParam = searchParams?.get(KANBAN_SORT_QUERY_PARAM) ?? null;
   const [sortMode, setSortMode] = useState<KanbanSortMode>(() =>
@@ -1704,6 +1728,56 @@ function KanbanBoardInner({
             <div style={{ width: `${boardColumnsWidthRem}rem` }} className="min-w-max">
               <div className="dashboard-panel sticky top-0 z-20 p-3 backdrop-blur">
                 <div className="flex flex-wrap items-center justify-between gap-3">
+                  {uiV2 ? (
+                    <div className="flex min-w-[260px] flex-1 items-center gap-3">
+                      {(() => {
+                        const IconComponent = getKanbanIcon(kanban.icon);
+                        return (
+                          <span
+                            className="flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-card)]"
+                            style={{
+                              backgroundColor: kanban.color || "#1e293b",
+                              color: getContrastColor(kanban.color || "#1e293b"),
+                            }}
+                          >
+                            <IconComponent className="h-6 w-6" aria-hidden />
+                          </span>
+                        );
+                      })()}
+                      <div className="min-w-0">
+                        <h1 className="truncate text-[length:var(--v2-fs-page-title)] font-bold leading-tight">
+                          {kanban.title}
+                        </h1>
+                        {(() => {
+                          const closed = new Set(
+                            (kanban.columns || [])
+                              .filter((c: any) => c.column_type === "won" || c.column_type === "lost")
+                              .map((c: any) => String(c.id)),
+                          );
+                          const all = (tasks as any[]).filter((t) => !t.archived);
+                          const open = all.filter((t) => !closed.has(String(t.kanbanColumnId)));
+                          const openValue = cardValueV2(
+                            open.reduce((sum, t) => sum + (Number(t.sellPrice) || 0), 0),
+                          );
+                          const isOffer = Boolean((kanban as any).is_offer_kanban);
+                          const noun = isOffer ? "offerte" : "progetti";
+                          const openWord = isOffer
+                            ? open.length === 1 ? "aperta" : "aperte"
+                            : open.length === 1 ? "aperto" : "aperti";
+                          return (
+                            <p className="m-0 text-[length:var(--v2-fs-body)] text-muted-foreground">
+                              {[
+                                (kanban as any).category?.name,
+                                `${all.length} ${noun}, ${open.length} ${openWord}${openValue ? ` per ${openValue}` : ""}`,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  ) : (
                   <div
                     className="flex min-w-[260px] flex-1 items-center gap-3 rounded-xl px-4 py-3 shadow-sm"
                     style={{
@@ -1731,6 +1805,7 @@ function KanbanBoardInner({
                       </h1>
                     </div>
                   </div>
+                  )}
 
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <div className="flex items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-900/40 p-1">
@@ -1922,6 +1997,7 @@ function KanbanBoardInner({
                       <div className="grid gap-2 sm:grid-cols-2">
                         {(Object.keys(CARD_FIELD_LABELS) as CardDisplayField[])
                           .filter((field) => field !== "image")
+                          .filter((field) => uiV2 || !UI_V2_ONLY_CARD_FIELDS.includes(field))
                           .map((field) => {
                           const checked = draftCardFieldConfig[mode][field];
                           return (

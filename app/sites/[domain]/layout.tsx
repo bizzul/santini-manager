@@ -29,7 +29,11 @@ import {
   SITE_THEME_SETTING_KEY,
 } from "@/lib/site-theme";
 import { SiteThemeStyle } from "@/components/site-theme-style";
-import { SiteUiVersion, SiteUiVersionScript } from "@/components/site-ui-version";
+import {
+  SiteUiVersion,
+  SiteUiVersionScript,
+  UiV2Provider,
+} from "@/components/site-ui-version";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { getCommandDeckEnabledForSite } from "@/lib/command-deck-settings.server";
 import { getSupportBotEnabledForSite } from "@/lib/support/settings.server";
@@ -38,6 +42,7 @@ import { I18nProvider } from "@/components/i18n/i18n-provider";
 import { hasPersonalManagerCapability } from "@/lib/personal-manager/server-context";
 import { TimetrackingAppShell } from "@/components/layout/timetracking-app-shell";
 import { PWA_HOME_COOKIE } from "@/lib/pwa/home-mode";
+import { SHOW_SUPPORT_TICKETS } from "@/lib/feature-visibility";
 
 /**
  * Check if user has access to a specific site
@@ -242,6 +247,7 @@ export default async function SiteLayout({
     }
 
     return (
+      <UiV2Provider enabled={uiV2Enabled}>
       <KanbanModalProvider>
         <QuickActionsProvider>
           <SidebarProvider defaultOpen={defaultOpen}>
@@ -280,13 +286,14 @@ export default async function SiteLayout({
                   {/* Global Kanban Modal */}
                   <GlobalKanbanModal />
                   <SupportErrorBuffer />
-                  <SupportWidget enabled={supportBotEnabled} />
+                  {SHOW_SUPPORT_TICKETS ? <SupportWidget enabled={supportBotEnabled} /> : null}
                 </MediaCaptureProvider>
               </I18nProvider>
             </ManagerGuideProvider>
           </SidebarProvider>
         </QuickActionsProvider>
       </KanbanModalProvider>
+      </UiV2Provider>
     );
   } catch (error) {
     // Re-throw redirect/notFound errors so Next.js can handle them properly

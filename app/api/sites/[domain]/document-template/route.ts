@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { getSiteData } from "@/lib/fetchers";
 import type { DocumentTemplateConfig } from "@/lib/documenti/template-types";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import {
   getDocumentTemplateMissingLabels,
   resolveSiteDocumentTemplate,
@@ -86,6 +87,8 @@ export async function GET(
       resolvedMittente: resolved.mittente,
       missingFields: getDocumentTemplateMissingLabels(resolved),
       pageFormat: resolved.pageFormat,
+      // Con UI v2 la finestra mostra anche telefono, e-mail, sito e i testi di offerta e conferma.
+      uiV2Enabled: await getUiV2EnabledForSite(siteResult.data.id),
     });
   } catch (error) {
     console.error("Error fetching document template:", error);

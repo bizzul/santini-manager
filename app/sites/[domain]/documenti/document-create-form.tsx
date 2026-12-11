@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
 import { LoadingState } from "@/components/layout/loading-state";
-import { DOCUMENT_TYPES } from "@/lib/documenti/document-types";
+import { getVisibleDocumentTypes } from "@/lib/documenti/document-types";
 import {
   DOCUMENT_ATTACHMENT_MAX_SIZE_BYTES,
 } from "@/lib/documenti/attachment-validation";
@@ -104,6 +104,8 @@ interface DocumentCreateFormProps {
   onNext?: (bozza: BozzaPasso1) => void;
   /** Contenuto extra mostrato prima dei pulsanti (es. scelta categorie). */
   extra?: React.ReactNode;
+  /** Con UI v2 l'elenco dei tipi comprende fattura d'acconto e finale. */
+  uiV2Enabled?: boolean;
 }
 
 export interface BozzaPasso1 {
@@ -111,6 +113,8 @@ export interface BozzaPasso1 {
   destinatario: DestinatarioInput;
   oggetto: string;
   taskId: number | null;
+  /** UI v2, nuova offerta: indirizzo dei lavori per la card che nasce. */
+  indirizzoLavori?: string | null;
 }
 
 type DestinatarioMode = "cliente" | "fornitore" | "manuale";
@@ -141,6 +145,20 @@ function clientAca(c: ClienteOption): string {
   return "";
 }
 
+/** Destinatario precompilato da un cliente (generatore aperto dalla scheda progetto). */
+export function destinatarioFromCliente(c: ClienteOption): DestinatarioInput {
+  return {
+    tipo: "cliente",
+    entityId: c.id,
+    ragioneSociale: clientDisplayName(c),
+    aca: clientAca(c) || null,
+    via: c.address ?? null,
+    cap: c.zipCode != null ? String(c.zipCode) : null,
+    citta: c.city ?? null,
+    email: c.email ?? null,
+  };
+}
+
 export function DocumentCreateForm({
   domain,
   siteId,
@@ -153,7 +171,12 @@ export function DocumentCreateForm({
   mode = "classic",
   onNext,
   extra,
+  uiV2Enabled = false,
 }: DocumentCreateFormProps) {
+  const documentTypes = useMemo(
+    () => getVisibleDocumentTypes({ uiV2: uiV2Enabled }),
+    [uiV2Enabled],
+  );
   const isWizard = mode === "wizard";
   const { toast } = useToast();
   const [tipoDocumento, setTipoDocumento] = useState<TipoDocumento>(
@@ -196,8 +219,8 @@ export function DocumentCreateForm({
   };
 
   const typeConfig = useMemo(
-    () => DOCUMENT_TYPES.find((t) => t.id === tipoDocumento),
-    [tipoDocumento],
+    () => documentTypes.find((t) => t.id === tipoDocumento),
+    [documentTypes, tipoDocumento],
   );
 
   const applyCliente = useCallback(
@@ -285,8 +308,11 @@ export function DocumentCreateForm({
     email: email.trim() || null,
   });
 
+  // Progetto fissato da chi apre il generatore (scheda progetto UI v2): resta
+  // collegato anche per i tipi senza scelta dell'offerta (es. Conferma d'ordine).
+  const fixedTaskId = initialValues?.taskId ?? null;
   const taskIdCorrente = () =>
-    selectedOfferId && showOfferPicker ? Number(selectedOfferId) : null;
+    selectedOfferId && showOfferPicker ? Number(selectedOfferId) : fixedTaskId;
 
   const handleNext = () => {
     if (!oggetto.trim() || !ragioneSociale.trim()) {
@@ -345,7 +371,7 @@ export function DocumentCreateForm({
           taskId:
             selectedOfferId && showOfferPicker
               ? Number(selectedOfferId)
-              : null,
+              : fixedTaskId,
           offertaCodice:
             selectedOfferId && showOfferPicker
               ? offers.find((o) => o.id === Number(selectedOfferId))
@@ -393,7 +419,7 @@ export function DocumentCreateForm({
 
       setGenerateErrors([]);
       const taskId =
-        selectedOfferId && showOfferPicker ? Number(selectedOfferId) : null;
+        selectedOfferId && showOfferPicker ? Number(selectedOfferId) : fixedTaskId;
       onGenerated(result.documento, testo.trim(), taskId);
     } catch (error) {
       showGenerateErrors(errorsFromFetchFailure(error));
@@ -414,7 +440,7 @@ export function DocumentCreateForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {DOCUMENT_TYPES.map((t) => (
+            {documentTypes.map((t) => (
               <SelectItem key={t.id} value={t.id}>
                 {t.label}
               </SelectItem>

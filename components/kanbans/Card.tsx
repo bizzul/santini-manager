@@ -98,6 +98,13 @@ import {
 } from "./card-display-config";
 import { formatHours } from "@/lib/project-consuntivo";
 import { getKanbanCardDate } from "@/lib/kanban-card-date";
+import { useUiV2 } from "@/components/site-ui-version";
+import { KanbanCardV2Body } from "./v2/kanban-card-v2";
+import {
+  cardAlertV2,
+  cardValueV2,
+  showProgressBarV2,
+} from "@/lib/ui-v2/kanban-card";
 
 type Supplier = {
   id: number;
@@ -144,6 +151,7 @@ function Card({
   cardFieldConfig?: CardFieldConfig;
 }) {
   const router = useRouter();
+  const uiV2 = useUiV2();
   const t = useT();
   const { userContext } = useUserContext();
   const shouldPersistVisualPreferences =
@@ -839,7 +847,9 @@ function Card({
   // Altezze minime (non fisse) per garantire allineamento iniziale ma consentire
   // alla card di crescere quando i testi cliente/oggetto vanno a capo, cosi
   // nessun campo viene troncato.
-  const cardSizeClass = isSmall
+  const cardSizeClass = uiV2
+    ? "" // UI v2: la card è alta quanto il suo contenuto
+    : isSmall
     ? "min-h-[180px]"
     : "min-h-[300px]";
 
@@ -881,7 +891,105 @@ function Card({
         onClick={onClick}
       >
         <ContextMenuTrigger>
-          {!isSmall ? (
+          {uiV2 ? (
+            /* ==================== CARD UI v2 ==================== */
+            (() => {
+              const columnType: string | null = data.column?.column_type ?? null;
+              const people = isFieldVisible("activity")
+                ? collaboratorTimeSummaries.length > 0
+                  ? collaboratorTimeSummaries.map((c) => ({
+                      id: c.id,
+                      name: `${c.name} - ${formatHours(c.hours)}`,
+                      initials: c.initials,
+                      picture: c.picture,
+                    }))
+                  : activeCollaborators.map((c: any) => ({
+                      id: c.id,
+                      name: c.fullName || c.email || "Collaboratore",
+                      initials: c.initials,
+                      picture: c.picture,
+                    }))
+                : [];
+              const pieces = getPiecesDisplay();
+              const todayStr = formatLocalDate(new Date());
+              return (
+                <KanbanCardV2Body
+                  filled={Boolean(invoicingTone)}
+                  flag={isFieldVisible("projectCode") && isFieldVisible("countryFlag") ? renderCountryFlag() : null}
+                  code={
+                    isFieldVisible("projectCode") ? (
+                      canAccessConsuntivo ? (
+                        <button
+                          type="button"
+                          onClick={handleOpenProjectConsuntivo}
+                          className="whitespace-nowrap rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          title={t("kanbanCard.openProjectReports")}
+                          aria-label={`${t("kanbanCard.openProjectReports")} ${data.unique_code}`}
+                        >
+                          {data.unique_code}
+                        </button>
+                      ) : (
+                        <span className="whitespace-nowrap">{data.unique_code}</span>
+                      )
+                    ) : null
+                  }
+                  dateLabel={
+                    isFieldVisible("date") && cardDate
+                      ? `${DateManager.format(cardDate, "dd.MM")} · S.${DateManager.getWeekNumber(cardDate)}`
+                      : null
+                  }
+                  alert={cardAlertV2({
+                    isDraft: Boolean(isDraft),
+                    columnType,
+                    timeState,
+                    daysDelta,
+                    invoiceBadge: fattureBadgeInfo,
+                  })}
+                  clientName={isFieldVisible("client") ? getClientName() : null}
+                  onOpenClient={isFieldVisible("client") && data.client ? handleOpenClientSheet : undefined}
+                  objectName={isFieldVisible("objectName") ? data.name : null}
+                  location={isFieldVisible("location") ? data.luogo || null : null}
+                  pieces={isFieldVisible("pieces") && pieces !== "-" ? pieces : null}
+                  value={isFieldVisible("value") ? cardValueV2(data.sellPrice) : null}
+                  emptyValueLabel={
+                    isFieldVisible("value") && data.kanban?.is_offer_kanban && !cardValueV2(data.sellPrice)
+                      ? "Da quotare"
+                      : null
+                  }
+                  notes={isFieldVisible("notes") ? data.other || null : null}
+                  suppliers={
+                    isFieldVisible("suppliers") && taskSuppliers && taskSuppliers.length > 0 ? (
+                      <div className="flex flex-wrap gap-1 text-[length:var(--v2-fs-secondary)]">
+                        {taskSuppliers.map((ts) => {
+                          const deliveryDateStr = ts.deliveryDate
+                            ? formatLocalDate(parseLocalDate(ts.deliveryDate))
+                            : null;
+                          const tone =
+                            deliveryDateStr === todayStr
+                              ? "text-[hsl(var(--status-done-fg))]"
+                              : deliveryDateStr && deliveryDateStr < todayStr
+                                ? "text-[hsl(var(--status-late-fg))]"
+                                : "text-muted-foreground";
+                          return (
+                            <span key={ts.id} className={tone}>
+                              {ts.supplier?.short_name || ts.supplier?.name || "?"}
+                              {ts.deliveryDate ? ` ${DateManager.format(ts.deliveryDate, "dd.MM")}` : ""}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    ) : null
+                  }
+                  progress={
+                    showProgressBarV2(isFieldVisible("progressBar"), columnType)
+                      ? { percent: Number(data.percentStatus) || 0 }
+                      : null
+                  }
+                  people={people}
+                />
+              );
+            })()
+          ) : !isSmall ? (
             /* ==================== CARD NORMAL (ESPANSA) ==================== */
             <div
               className={cn(
@@ -1437,11 +1545,15 @@ function Card({
 
       <Dialog open={showModal} onOpenChange={(open) => setShowModal(open)}>
         <DialogContent
-          className="w-[95vw] max-w-[1040px] sm:max-w-[1040px] max-h-[90%] min-w-0 overflow-x-hidden overflow-y-auto !bg-background dark:!bg-muted"
+          className={
+            uiV2
+              ? "v2-project-sheet-dialog !bg-background"
+              : "w-[95vw] max-w-[1040px] sm:max-w-[1040px] max-h-[90%] min-w-0 overflow-x-hidden overflow-y-auto !bg-background dark:!bg-muted"
+          }
           onPointerDown={(event) => event.stopPropagation()}
           onMouseDown={(event) => event.stopPropagation()}
         >
-          <DialogHeader className="pr-10">
+          <DialogHeader className={uiV2 ? "sr-only" : "pr-10"}>
             <div className="flex items-center justify-between gap-3">
               <DialogTitle>Modifica {data.unique_code}</DialogTitle>
               <ManagerGuideButton
@@ -1468,6 +1580,7 @@ function Card({
             history={history}
             domain={domain}
             onTaskUpdated={onTaskDeleted}
+            layoutV2={uiV2}
           />
         </DialogContent>
       </Dialog>

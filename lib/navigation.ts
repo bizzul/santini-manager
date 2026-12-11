@@ -26,6 +26,7 @@
 
 import type { Translator } from "@/lib/i18n";
 import { PROJECT_PRODUCT_CATEGORIES } from "@/lib/project-categories";
+import { hiddenNavItemKeys } from "@/lib/feature-visibility";
 
 export type NavMinRole = "user" | "admin" | "superadmin";
 
@@ -463,7 +464,21 @@ export type BuildSiteNavigationOptions = {
   settingsHref?: string | null;
   /** Matris keeps Overview Connector as an extra first item under Panoramica. */
   includeMatrisHome?: boolean;
+  /**
+   * Voci da togliere al momento della costruzione del menù (restano nella
+   * definizione). Predefinito: quelle spente in `lib/feature-visibility.ts`.
+   */
+  hiddenItemKeys?: readonly string[];
 };
+
+function withoutHiddenItems(items: NavItemDef[], hidden: ReadonlySet<string>): NavItemDef[] {
+  if (hidden.size === 0) return items;
+  return items
+    .filter((item) => !hidden.has(item.key))
+    .map((item) =>
+      item.children ? { ...item, children: withoutHiddenItems(item.children, hidden) } : item
+    );
+}
 
 export function buildSiteNavigation({
   basePath,
@@ -473,9 +488,11 @@ export function buildSiteNavigation({
   navLabels = {},
   settingsHref = null,
   includeMatrisHome = false,
+  hiddenItemKeys = hiddenNavItemKeys(),
 }: BuildSiteNavigationOptions): ResolvedNavGroup[] {
+  const hidden = new Set(hiddenItemKeys);
   return SITE_NAV_GROUPS.flatMap((group) => {
-    const roleFiltered = group.items.filter((item) =>
+    const roleFiltered = withoutHiddenItems(group.items, hidden).filter((item) =>
       roleMeetsMin(role, item.minRole ?? group.minRole)
     );
     if (roleFiltered.length === 0) return [];

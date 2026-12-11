@@ -1,4 +1,12 @@
+jest.mock("@/lib/code-generator", () => ({
+  generateTaskCode: jest.fn(async () => "26-999-OFF"),
+  findMaxExistingSequenceForSite: jest.fn(),
+  setSequenceCurrentValue: jest.fn(),
+}));
+jest.mock("@/lib/project-folders", () => ({ createProjectFolders: jest.fn(async () => undefined) }));
+
 import {
+  createOfferTaskFromDocument,
   offerNameFromDocument,
   offerSellPriceFromDocument,
   shouldCreateOfferTaskForDocument,
@@ -113,5 +121,41 @@ describe("offerSellPriceFromDocument", () => {
 
   it("vale 0 senza righe ne' totali", () => {
     expect(offerSellPriceFromDocument(baseDocumento())).toBe(0);
+  });
+});
+
+describe("createOfferTaskFromDocument: indirizzo dei lavori (L2-6)", () => {
+  /** Client finto in memoria: registra gli insert, nessuna scrittura vera. */
+  function fakeClient() {
+    const inserts: Record<string, unknown>[] = [];
+    const from = (table: string) => {
+      const chain: Record<string, unknown> = {};
+      for (const m of ["select", "eq", "order", "limit"]) chain[m] = () => chain;
+      chain.maybeSingle = async () => ({ data: { id: table === "Kanban" ? 3 : 31 }, error: null });
+      chain.insert = (row: Record<string, unknown>) => {
+        inserts.push(row);
+        return chain;
+      };
+      chain.single = async () => ({ data: { id: 501, unique_code: "26-999-OFF" }, error: null });
+      return chain;
+    };
+    return { client: { from } as never, inserts };
+  }
+
+  it("con l'indirizzo: Task.luogo compilato", async () => {
+    const { client, inserts } = fakeClient();
+    const out = await createOfferTaskFromDocument(
+      client,
+      "site-zztest",
+      baseDocumento({ indirizzoLavori: " Via Cantonale 14, 6648 Minusio " }),
+    );
+    expect(out).toEqual({ taskId: 501, uniqueCode: "26-999-OFF" });
+    expect(inserts[0]).toMatchObject({ luogo: "Via Cantonale 14, 6648 Minusio", kanbanId: 3, kanbanColumnId: 31 });
+  });
+
+  it("senza indirizzo (flussi di oggi): nessuna chiave luogo", async () => {
+    const { client, inserts } = fakeClient();
+    await createOfferTaskFromDocument(client, "site-zztest", baseDocumento());
+    expect(inserts[0]).not.toHaveProperty("luogo");
   });
 });

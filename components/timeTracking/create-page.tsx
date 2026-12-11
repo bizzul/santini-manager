@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 import { MyHoursList } from "./my-hours-list";
 import { VoiceInputButton } from "./VoiceInputButton";
+import { SHOW_AI_ASSISTANTS } from "@/lib/feature-visibility";
 import { LeaveRequestForm } from "@/components/attendance/LeaveRequestForm";
 import { WeeklyCalendarView } from "@/components/calendar/WeeklyCalendarView";
 import { buildTimetrackingCalendarItems } from "@/components/calendar/calendar-utils";
@@ -818,7 +819,7 @@ const CreatePage = ({
                 </TabsTrigger>
               )}
             </TabsList>
-            {!isProjectLocked && domain && siteId && activeTab === "create" && (
+            {SHOW_AI_ASSISTANTS && !isProjectLocked && domain && siteId && activeTab === "create" && (
               <VoiceInputButton
                 domain={domain}
                 siteId={siteId}

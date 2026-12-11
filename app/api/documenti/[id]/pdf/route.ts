@@ -2,18 +2,14 @@ import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/utils/supabase/server";
 import { getSiteContext, getSiteContextFromDomain } from "@/lib/site-context";
-import type { DocumentTypeId } from "@/lib/documenti/document-types";
 import { getSiteDocumentTemplateForType } from "@/lib/documenti/get-site-document-template";
-import { generateDocumentPdfBytes } from "@/lib/documenti/generate-document-pdf";
-import { generatePdfmeDocumentBytes } from "@/lib/documenti/generate-pdfme-pdf";
-import { hasPdfmeOverlay } from "@/lib/documenti/default-pdfme-template";
 import { savePdfToProjectDocuments } from "@/lib/documenti/save-pdf-to-project-documents";
 import { updateDocumentPdfPaths } from "@/lib/documenti/save-document";
-import type { DocumentoArricchito } from "@/validation/documenti/extracted-document";
 import { mapAiProviderError } from "@/lib/ai/map-ai-errors";
 import { isFattureQrEnabledForSite } from "@/lib/fatture-qr/settings.server";
-import { buildQrBillDataFromDocument } from "@/lib/fatture-qr/build-from-document";
-import { appendQrBillPage } from "@/lib/fatture-qr/draw-qr-bill";
+import type { AnyDocumentTypeId } from "@/lib/documenti/document-types";
+import { renderDocumentPdf } from "@/lib/documenti/render-document-pdf.server";
+import { FatturaV2Error } from "@/lib/documenti/layout-v2/fatture";
 
 export async function GET(
   req: NextRequest,
@@ -85,179 +81,115 @@ export async function GET(
 
     const template = await getSiteDocumentTemplateForType(
       siteId,
-      doc.tipo_documento as DocumentTypeId,
+      doc.tipo_documento as AnyDocumentTypeId,
     );
 
-    const documento: DocumentoArricchito = {
-      tipoDocumento: doc.tipo_documento,
-      destinatario: {
-        ...(doc.destinatario as DocumentoArricchito["destinatario"]),
-        clienteId: doc.cliente_id,
-        isNuovo: false,
-      },
-      oggetto: doc.oggetto ?? "",
-      corpoTesto: doc.corpo_testo,
-      righe: (righe ?? []).map((r) => ({
-        descrizione: r.descrizione,
-        descrizioneEstesa: r.descrizione_estesa ?? null,
-        misure: r.misure,
-        unita: r.unita,
-        quantita: Number(r.quantita),
-        prezzoUnitario: Number(r.prezzo_unitario),
-        sconto: r.sconto != null ? Number(r.sconto) : null,
-        isTrasporto: r.is_trasporto,
-        articoloId: r.articolo_id,
-        isNuovo: false,
-        art: r.art,
-        totaleRiga: r.totale_riga != null ? Number(r.totale_riga) : undefined,
-        immagineUrl: r.immagine_url ?? null,
-      })),
-      condizioniPagamento: doc.condizioni_pagamento ?? [],
-      termineFornitura: doc.termine_fornitura,
-      note: doc.note,
-      totali:
-        doc.tot_netto != null
-          ? {
-              totNetto: Number(doc.tot_netto),
-              iva: Number(doc.iva),
-              totaleCHF: Number(doc.totale_chf),
-            }
-          : undefined,
-      allegati: doc.allegati ?? [],
+    // Salvataggio nello storage, percorsi del documento, copia nei documenti
+    // del progetto e risposta: uguale per tutti i renderer.
+    const storeAndRespond = async (
+      bytes: Uint8Array,
+      filename: string,
+      qrBillStatus: "added" | "skipped" | "error" | null,
+    ) => {
+      const storagePath = `${siteId}/documenti/${id}/${filename}`;
+
+      const { error: uploadError } = await serviceClient.storage
+        .from("documents")
+        .upload(storagePath, Buffer.from(bytes), {
+          contentType: "application/pdf",
+          upsert: true,
+        });
+
+      if (uploadError) {
+        throw new Error(uploadError.message);
+      }
+
+      const {
+        data: { publicUrl },
+      } = serviceClient.storage.from("documents").getPublicUrl(storagePath);
+
+      await updateDocumentPdfPaths(
+        serviceClient,
+        id,
+        siteId,
+        publicUrl,
+        storagePath,
+      );
+
+      if (siteDomain) {
+        revalidatePath(`/sites/${siteDomain}/documenti`);
+      }
+
+      if (doc.task_id) {
+        try {
+          await savePdfToProjectDocuments({
+            supabase: serviceClient,
+            siteId,
+            taskId: doc.task_id,
+            filename,
+            pdfBytes: bytes,
+          });
+        } catch (projectError) {
+          console.error(
+            "[DocumentiPDF] Salvataggio PDF nei documenti di progetto fallito:",
+            {
+              documentoId: id,
+              taskId: doc.task_id,
+              error:
+                projectError instanceof Error
+                  ? projectError.message
+                  : projectError,
+            },
+          );
+        }
+      }
+
+      return new NextResponse(Buffer.from(bytes), {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          ...(qrBillStatus ? { "X-Fdm-Qr-Bill": qrBillStatus } : {}),
+        },
+      });
     };
 
-    const { bytes: documentBytes, filename } = hasPdfmeOverlay(template)
-      ? await generatePdfmeDocumentBytes({
-          documento,
-          template,
-          numero: doc.numero,
-          createdAt: doc.created_at,
-        })
-      : await generateDocumentPdfBytes({
-          documento,
-          righe: righe ?? undefined,
-          template,
-          numero: doc.numero,
-          createdAt: doc.created_at,
-        });
-
-    // QR-fattura: solo tipo FATTURA, solo se lo spazio ha il flag attivo.
-    // Qualsiasi problema lascia uscire la fattura senza sezione pagamento.
-    let bytes = documentBytes;
-    let qrBillStatus: "added" | "skipped" | "error" | null = null;
-
-    if (
-      doc.tipo_documento === "FATTURA" &&
-      (await isFattureQrEnabledForSite(serviceClient, siteId))
-    ) {
-      try {
-        if (!doc.numero) {
-          qrBillStatus = "skipped";
-          console.warn("[DocumentiPDF] QR-fattura saltata: fattura senza numero", {
-            documentoId: id,
-          });
-        } else {
-          let debtorCountry: string | null = null;
-          if (doc.cliente_id) {
-            const { data: cliente } = await serviceClient
-              .from("Client")
-              .select("countryCode")
-              .eq("id", doc.cliente_id)
-              .eq("site_id", siteId)
-              .maybeSingle();
-            debtorCountry = cliente?.countryCode ?? null;
-          }
-
-          const qrBill = buildQrBillDataFromDocument({
-            template,
-            numero: doc.numero,
-            totaleCHF: doc.totale_chf != null ? Number(doc.totale_chf) : null,
-            destinatario: documento.destinatario,
-            debtorCountry,
-          });
-
-          if (qrBill.ok) {
-            bytes = await appendQrBillPage(documentBytes, qrBill.data, {
-              caption: `Fattura N° ${doc.numero} — sezione pagamento`,
-            });
-            qrBillStatus = "added";
-          } else {
-            qrBillStatus = "skipped";
-            console.warn("[DocumentiPDF] QR-fattura saltata:", {
-              documentoId: id,
-              reasons: qrBill.reasons,
-            });
-          }
-        }
-      } catch (qrError) {
-        qrBillStatus = "error";
-        console.error("[DocumentiPDF] QR-fattura fallita:", {
-          documentoId: id,
-          error: qrError instanceof Error ? qrError.message : qrError,
-        });
-      }
-    }
-
-    const storagePath = `${siteId}/documenti/${id}/${filename}`;
-
-    const { error: uploadError } = await serviceClient.storage
-      .from("documents")
-      .upload(storagePath, Buffer.from(bytes), {
-        contentType: "application/pdf",
-        upsert: true,
+    // Disegno (stessa funzione dell'anteprima del generatore v2). Fattura v2
+    // senza conferma definitiva: errore chiaro, nessun PDF.
+    let rendered;
+    try {
+      rendered = await renderDocumentPdf({
+        supabase: serviceClient,
+        siteId,
+        doc,
+        righe: righe ?? [],
+        template,
+        isQrEnabled: () => isFattureQrEnabledForSite(serviceClient, siteId),
       });
-
-    if (uploadError) {
-      throw new Error(uploadError.message);
-    }
-
-    const {
-      data: { publicUrl },
-    } = serviceClient.storage.from("documents").getPublicUrl(storagePath);
-
-    await updateDocumentPdfPaths(
-      serviceClient,
-      id,
-      siteId,
-      publicUrl,
-      storagePath,
-    );
-
-    if (siteDomain) {
-      revalidatePath(`/sites/${siteDomain}/documenti`);
-    }
-
-    if (doc.task_id) {
-      try {
-        await savePdfToProjectDocuments({
-          supabase: serviceClient,
-          siteId,
-          taskId: doc.task_id,
-          filename,
-          pdfBytes: bytes,
-        });
-      } catch (projectError) {
-        console.error(
-          "[DocumentiPDF] Salvataggio PDF nei documenti di progetto fallito:",
-          {
-            documentoId: id,
-            taskId: doc.task_id,
-            error:
-              projectError instanceof Error
-                ? projectError.message
-                : projectError,
-          },
+    } catch (error) {
+      if (error instanceof FatturaV2Error) {
+        return NextResponse.json(
+          { error: error.message, message: error.message, errors: [error.message] },
+          { status: 422 },
         );
       }
+      throw error;
     }
 
-    return new NextResponse(Buffer.from(bytes), {
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        ...(qrBillStatus ? { "X-Fdm-Qr-Bill": qrBillStatus } : {}),
-      },
-    });
+    // ?anteprima=1: solo il PDF, nessuna scrittura (niente storage, niente
+    // percorsi in `documenti`, niente copia nei documenti del progetto).
+    if (req.nextUrl.searchParams.get("anteprima") === "1") {
+      return new NextResponse(Buffer.from(rendered.bytes), {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename="${rendered.filename}"`,
+          "Cache-Control": "no-store",
+          "X-Fdm-Anteprima": "1",
+          ...(rendered.qrBillStatus ? { "X-Fdm-Qr-Bill": rendered.qrBillStatus } : {}),
+        },
+      });
+    }
+
+    return await storeAndRespond(rendered.bytes, rendered.filename, rendered.qrBillStatus);
   } catch (error) {
     console.error("PDF generation failed:", error);
     const mapped = mapAiProviderError(error);

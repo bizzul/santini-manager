@@ -24,6 +24,10 @@ export interface Kanban {
   category?: KanbanCategory | null;
   /** Non-archived tasks currently on this board. */
   projectCount?: number;
+  /** UI v2: card aperte (non archiviate, fuori da colonne won/lost). */
+  openCount?: number;
+  /** UI v2: card aperte oltre il termine (solo Kanban di produzione). */
+  lateCount?: number;
   columns: {
     id?: number;
     title: string;

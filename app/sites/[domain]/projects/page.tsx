@@ -12,6 +12,8 @@ import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
 import { EmptyState } from "@/components/layout/empty-state";
 import { FolderKanban } from "lucide-react";
 import { Client, SellProduct, Kanban, SellProductCategory } from "@/types/supabase";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { ProjectsListV2 } from "./v2/projects-list-v2";
 
 // Type for data returned by fetchProjectsData
 export type Data = {
@@ -64,6 +66,19 @@ export default async function Page({
         };
       })()
     : rawData;
+
+  // UI v2: lista nuova solo con il flag acceso; sotto, la pagina di oggi invariata.
+  if (await getUiV2EnabledForSite(siteId)) {
+    return (
+      <ProjectsListV2
+        data={data}
+        domain={domain}
+        title={verticalProfile.pageCopy.projectsTitle}
+        subtitle={verticalProfile.pageCopy.projectsSubtitle}
+        actions={<ProjectsHeader data={data} domain={domain} siteId={siteId} />}
+      />
+    );
+  }
 
   return (
     <PageLayout>

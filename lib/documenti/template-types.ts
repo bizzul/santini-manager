@@ -28,6 +28,96 @@ export interface MittenteTemplate {
   cap: string;
   citta: string;
   iva: string;
+  /**
+   * Facoltativi (lotto 2, impaginazione v2): testata e piede del PDF v2.
+   * Chiavi esatte in `document_template_config.mittente`. Se mancano, la
+   * riga non si stampa. Il renderer attuale non li usa.
+   */
+  telefono?: string;
+  email?: string;
+  sito?: string;
+}
+
+/** Testo facoltativo del template: stringa senza spazi ai lati, oppure assente. */
+function optionalTemplateText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+/** Solo le chiavi presenti: un template senza questi campi resta identico. */
+export function optionalMittenteContacts(
+  mittente: Partial<MittenteTemplate> | null | undefined,
+): Pick<MittenteTemplate, "telefono" | "email" | "sito"> {
+  const out: Pick<MittenteTemplate, "telefono" | "email" | "sito"> = {};
+  const telefono = optionalTemplateText(mittente?.telefono);
+  const email = optionalTemplateText(mittente?.email);
+  const sito = optionalTemplateText(mittente?.sito);
+  if (telefono) out.telefono = telefono;
+  if (email) out.email = email;
+  if (sito) out.sito = sito;
+  return out;
+}
+
+/**
+ * Testi dei documenti personalizzabili per spazio (lotto 2, impaginazione v2).
+ * Chiave `testiDocumenti` in `document_template_config`, JSON facoltativo:
+ * un testo assente o vuoto lascia il testo predefinito del renderer v2.
+ * Il renderer attuale non li usa.
+ */
+export interface TestiDocumentoTipo {
+  /** Testo d'apertura dopo l'appellativo. */
+  apertura?: string;
+  /** Titolo del riquadro di accettazione del cliente. */
+  accettazione?: string;
+  /** Frase sotto il titolo di accettazione. */
+  notaAccettazione?: string;
+  /** Solo offerta: validità, es. «30 giorni dalla data dell'offerta.». */
+  validita?: string;
+  /** Solo fatture: frase di chiusura sopra la polizza QR. */
+  chiusura?: string;
+}
+
+export interface TestiDocumentiTemplate {
+  /** Saluti sopra il nome della ditta (comuni a tutti i tipi). */
+  saluti?: string;
+  /** Nome di chi firma, sotto la ditta, es. «Paola Medici, ufficio tecnico». */
+  firmatario?: string;
+  OFFERTA?: TestiDocumentoTipo;
+  CONFERMA?: TestiDocumentoTipo;
+  FATTURA_ACCONTO?: TestiDocumentoTipo;
+  FATTURA_FINALE?: TestiDocumentoTipo;
+}
+
+export const TESTI_DOCUMENTI_TIPI = ["OFFERTA", "CONFERMA", "FATTURA_ACCONTO", "FATTURA_FINALE"] as const;
+
+function optionalTestiTipo(value: unknown): TestiDocumentoTipo | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const v = value as Record<string, unknown>;
+  const out: TestiDocumentoTipo = {};
+  for (const key of ["apertura", "accettazione", "notaAccettazione", "validita", "chiusura"] as const) {
+    const text = optionalTemplateText(v[key]);
+    if (text) out[key] = text;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Solo i testi compilati; nessuna chiave se non ce n'è nessuno. */
+export function optionalTestiDocumenti(
+  value: unknown,
+): { testiDocumenti?: TestiDocumentiTemplate } {
+  if (!value || typeof value !== "object") return {};
+  const v = value as Record<string, unknown>;
+  const out: TestiDocumentiTemplate = {};
+  const saluti = optionalTemplateText(v.saluti);
+  if (saluti) out.saluti = saluti;
+  const firmatario = optionalTemplateText(v.firmatario);
+  if (firmatario) out.firmatario = firmatario;
+  for (const tipo of TESTI_DOCUMENTI_TIPI) {
+    const t = optionalTestiTipo(v[tipo]);
+    if (t) out[tipo] = t;
+  }
+  return Object.keys(out).length ? { testiDocumenti: out } : {};
 }
 
 export interface BancaTemplate {
@@ -70,6 +160,8 @@ export interface DocumentTemplateConfig {
   letterheadLayoutPreset?: LetterheadLayoutPresetId | null;
   /** Modello carta intestata per ogni tipo documento. */
   templatesByType?: Partial<Record<DocumentTypeId, DocumentTypeTemplateEntry>>;
+  /** Testi personalizzati dell'impaginazione v2 (facoltativi). */
+  testiDocumenti?: TestiDocumentiTemplate;
 }
 
 export interface DocumentTemplate {
@@ -87,6 +179,8 @@ export interface DocumentTemplate {
   letterheadBasePdf: LetterheadBasePdf | null;
   pdfmeTemplate: Template | null;
   pageFormat: DocumentPageFormat;
+  /** Presente solo se lo spazio ha compilato almeno un testo. */
+  testiDocumenti?: TestiDocumentiTemplate;
 }
 
 /** Default neutro: nessun dato tenant hardcoded. */
@@ -163,6 +257,7 @@ export function mergeDocumentTemplate(
       cap: cfg.mittente?.cap ?? base.mittente.cap,
       citta: cfg.mittente?.citta ?? base.mittente.citta,
       iva: cfg.mittente?.iva ?? base.mittente.iva,
+      ...optionalMittenteContacts(cfg.mittente),
     },
     banca: {
       nome: cfg.banca?.nome ?? base.banca.nome,
@@ -188,6 +283,7 @@ export function mergeDocumentTemplate(
     termineFornituraDefault:
       cfg.termineFornituraDefault ?? base.termineFornituraDefault,
     pageFormat: DEFAULT_DOCUMENT_PAGE_FORMAT,
+    ...optionalTestiDocumenti(cfg.testiDocumenti),
   };
 }
 

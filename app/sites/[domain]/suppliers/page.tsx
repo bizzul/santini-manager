@@ -15,6 +15,8 @@ import DataWrapper from "./dataWrapper";
 import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Truck } from "lucide-react";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { SuppliersListV2 } from "./v2/suppliers-list-v2";
 
 export default async function Page({
   params,
@@ -39,6 +41,26 @@ export default async function Page({
     fetchSupplierCategories(siteId),
     fetchSupplierRowInsights(siteId),
   ]);
+
+  // UI v2: lista nuova solo con il flag acceso; sotto, la pagina di oggi invariata.
+  if (await getUiV2EnabledForSite(siteId)) {
+    return (
+      <SuppliersListV2
+        suppliers={suppliers}
+        domain={domain}
+        rowInsights={rowInsights}
+        title={verticalProfile.pageCopy.suppliersTitle}
+        subtitle={verticalProfile.pageCopy.suppliersSubtitle}
+        actions={
+          <>
+            <DialogImportCSV />
+            <ButtonExportCSV />
+            <DialogCreate data={categories} domain={domain} />
+          </>
+        }
+      />
+    );
+  }
 
   return (
     <PageLayout>

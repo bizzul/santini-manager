@@ -18,7 +18,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Paperclip, Sparkles, Upload, X } from "lucide-react";
 import { toast } from "@/lib/toast";
-import type { DocumentTemplateConfig, LetterheadBasePdf } from "@/lib/documenti/template-types";
+import type {
+  DocumentTemplateConfig,
+  LetterheadBasePdf,
+  TestiDocumentiTemplate,
+  TestiDocumentoTipo,
+} from "@/lib/documenti/template-types";
+import {
+  DEFAULT_OPENING_TEXT,
+  DEFAULT_SIGNATURE_TEXTS,
+} from "@/lib/documenti/layout-v2/model";
 import type { TemplateStructureMap } from "@/lib/documenti/template-structure-types";
 import type { Template } from "@pdfme/common";
 import {
@@ -29,6 +38,7 @@ import {
 } from "@/lib/documenti/letterhead-field-catalog";
 import {
   DOCUMENT_TYPES,
+  getVisibleDocumentTypes,
   type DocumentTypeId,
 } from "@/lib/documenti/document-types";
 import {
@@ -84,6 +94,17 @@ const emptyConfig = (): DocumentTemplateConfig => ({
   structureAnalyzedAt: null,
 });
 
+/** Campi dei testi personalizzabili dell'impaginazione v2 (solo con UI v2). */
+const TESTI_TIPI: Array<{ tipo: "OFFERTA" | "CONFERMA"; label: string }> = [
+  { tipo: "OFFERTA", label: "Offerta" },
+  { tipo: "CONFERMA", label: "Conferma d'ordine" },
+];
+
+const TESTI_FATTURE: Array<{ tipo: "FATTURA_ACCONTO" | "FATTURA_FINALE"; label: string }> = [
+  { tipo: "FATTURA_ACCONTO", label: "Fattura d'acconto" },
+  { tipo: "FATTURA_FINALE", label: "Fattura finale" },
+];
+
 const PLACEHOLDER_GUIDE = `Esempio placeholder:
 {{mittente.ragioneSociale}}
 {{destinatario.nome}}
@@ -111,6 +132,9 @@ export default function DocumentTemplateModal({
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [structurePreview, setStructurePreview] =
     useState<TemplateStructureMap | null>(null);
+  // UI v2 dello spazio (letto dall'API): solo allora si mostrano telefono,
+  // e-mail e sito, usati dall'impaginazione PDF v2.
+  const [showUiV2Fields, setShowUiV2Fields] = useState(false);
 
   useEffect(() => {
     if (open) loadConfig();
@@ -133,6 +157,7 @@ export default function DocumentTemplateModal({
         setCondizioniText((cfg.condizioniDefault ?? []).join("\n"));
         setLogoUrl(cfg.logoUrl ?? data.logoUrl ?? null);
         setStructurePreview(cfg.structureMap ?? null);
+        setShowUiV2Fields(data.uiV2Enabled === true);
       }
     } catch {
       toast.error("Errore nel caricamento del template");
@@ -496,10 +521,10 @@ export default function DocumentTemplateModal({
                           setActiveDocType(e.target.value as DocumentTypeId)
                         }
                       >
-                        {DOCUMENT_TYPES.map((t) => (
+                        {getVisibleDocumentTypes({ uiV2: showUiV2Fields, letterhead: true }).map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.label}
-                            {isDocumentTypeTemplateConfigured(config, t.id)
+                            {isDocumentTypeTemplateConfigured(config, t.id as DocumentTypeId)
                               ? " ✓"
                               : ""}
                           </option>
@@ -684,6 +709,51 @@ export default function DocumentTemplateModal({
                   />
                 </div>
               </div>
+              {showUiV2Fields ? (
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="mittente-telefono">Telefono</Label>
+                    <Input
+                      id="mittente-telefono"
+                      type="tel"
+                      value={m.telefono ?? ""}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          mittente: { ...m, telefono: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="mittente-email">E-mail</Label>
+                    <Input
+                      id="mittente-email"
+                      type="email"
+                      value={m.email ?? ""}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          mittente: { ...m, email: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="mittente-sito">Sito web</Label>
+                    <Input
+                      id="mittente-sito"
+                      value={m.sito ?? ""}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          mittente: { ...m, sito: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              ) : null}
               <div className="space-y-2">
                 <Label>Banca</Label>
                 <Input
@@ -728,6 +798,12 @@ export default function DocumentTemplateModal({
                   }
                 />
               </div>
+              {showUiV2Fields ? (
+                <TestiDocumentiFields
+                  value={config.testiDocumenti}
+                  onChange={(testiDocumenti) => setConfig({ ...config, testiDocumenti })}
+                />
+              ) : null}
             </TabsContent>
 
             <TabsContent
@@ -871,5 +947,134 @@ export default function DocumentTemplateModal({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Testi di offerta e conferma nell'impaginazione v2. Un campo vuoto lascia il
+ * testo predefinito, mostrato come suggerimento.
+ */
+function TestiDocumentiFields({
+  value,
+  onChange,
+}: {
+  value: TestiDocumentiTemplate | undefined;
+  onChange: (next: TestiDocumentiTemplate) => void;
+}) {
+  const testi = value ?? {};
+  const setTipo = (
+    tipo: "OFFERTA" | "CONFERMA" | "FATTURA_ACCONTO" | "FATTURA_FINALE",
+    key: keyof TestiDocumentoTipo,
+    text: string,
+  ) =>
+    onChange({ ...testi, [tipo]: { ...(testi[tipo] ?? {}), [key]: text } });
+
+  return (
+    <div className="space-y-4 rounded-lg border p-4">
+      <div className="space-y-1">
+        <p className="text-sm font-medium">Testi dei documenti</p>
+        <p className="text-sm text-muted-foreground">
+          Valgono per la nuova impaginazione dei PDF. Un campo vuoto usa il testo predefinito.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="testi-saluti">Saluti</Label>
+          <Input
+            id="testi-saluti"
+            placeholder={DEFAULT_SIGNATURE_TEXTS.saluti}
+            value={testi.saluti ?? ""}
+            onChange={(e) => onChange({ ...testi, saluti: e.target.value })}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="testi-firmatario">Nome di chi firma</Label>
+          <Input
+            id="testi-firmatario"
+            placeholder="Es. Paola Medici, ufficio tecnico"
+            value={testi.firmatario ?? ""}
+            onChange={(e) => onChange({ ...testi, firmatario: e.target.value })}
+          />
+        </div>
+      </div>
+      {TESTI_TIPI.map(({ tipo, label }) => {
+        const t = testi[tipo] ?? {};
+        const id = tipo.toLowerCase();
+        return (
+          <fieldset key={tipo} className="space-y-3">
+            <legend className="text-sm font-medium">{label}</legend>
+            <div className="space-y-2">
+              <Label htmlFor={`testi-${id}-apertura`}>Testo d&apos;apertura</Label>
+              <Textarea
+                id={`testi-${id}-apertura`}
+                rows={3}
+                placeholder={DEFAULT_OPENING_TEXT[tipo]}
+                value={t.apertura ?? ""}
+                onChange={(e) => setTipo(tipo, "apertura", e.target.value)}
+              />
+            </div>
+            {tipo === "OFFERTA" ? (
+              <div className="space-y-2">
+                <Label htmlFor="testi-offerta-validita">Validità dell&apos;offerta</Label>
+                <Input
+                  id="testi-offerta-validita"
+                  placeholder="Es. 30 giorni dalla data dell'offerta. Vuoto: non si stampa."
+                  value={t.validita ?? ""}
+                  onChange={(e) => setTipo(tipo, "validita", e.target.value)}
+                />
+              </div>
+            ) : null}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor={`testi-${id}-accettazione`}>Titolo dell&apos;accettazione</Label>
+                <Input
+                  id={`testi-${id}-accettazione`}
+                  placeholder={DEFAULT_SIGNATURE_TEXTS[tipo].accettazione}
+                  value={t.accettazione ?? ""}
+                  onChange={(e) => setTipo(tipo, "accettazione", e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={`testi-${id}-nota`}>Frase sotto l&apos;accettazione</Label>
+                <Input
+                  id={`testi-${id}-nota`}
+                  placeholder={DEFAULT_SIGNATURE_TEXTS[tipo].notaAccettazione ?? "Nessuna"}
+                  value={t.notaAccettazione ?? ""}
+                  onChange={(e) => setTipo(tipo, "notaAccettazione", e.target.value)}
+                />
+              </div>
+            </div>
+          </fieldset>
+        );
+      })}
+      {TESTI_FATTURE.map(({ tipo, label }) => {
+        const t = testi[tipo] ?? {};
+        const id = tipo.toLowerCase().replace("_", "-");
+        return (
+          <fieldset key={tipo} className="space-y-3">
+            <legend className="text-sm font-medium">{label}</legend>
+            <div className="space-y-2">
+              <Label htmlFor={`testi-${id}-apertura`}>Testo d&apos;apertura</Label>
+              <Textarea
+                id={`testi-${id}-apertura`}
+                rows={3}
+                placeholder="Vuoto: testo predefinito con numero e data della conferma d'ordine."
+                value={t.apertura ?? ""}
+                onChange={(e) => setTipo(tipo, "apertura", e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={`testi-${id}-chiusura`}>Frase di chiusura (sopra la polizza QR)</Label>
+              <Input
+                id={`testi-${id}-chiusura`}
+                placeholder="Vuoto: «Grazie per la fiducia.» e il telefono della ditta."
+                value={t.chiusura ?? ""}
+                onChange={(e) => setTipo(tipo, "chiusura", e.target.value)}
+              />
+            </div>
+          </fieldset>
+        );
+      })}
+    </div>
   );
 }

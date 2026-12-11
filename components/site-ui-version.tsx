@@ -1,8 +1,32 @@
 "use client";
 
-import { useLayoutEffect } from "react";
+import { createContext, useContext, useLayoutEffect, type ReactNode } from "react";
 
 import { UI_V2_DATA_ATTRIBUTE_VALUE } from "@/lib/ui-version-settings";
+
+/**
+ * Un modo solo per sapere se UI v2 è attiva.
+ *
+ * - Lato server: `getUiV2EnabledForSite(siteId)` (`lib/ui-version-settings.server.ts`),
+ *   che tiene conto anche di `UI_V2_FORCE`.
+ * - Lato client: `useUiV2()`, alimentato dal layout dello spazio con lo stesso
+ *   valore letto lato server. Fuori da uno spazio vale `false`.
+ */
+const UiV2Context = createContext(false);
+
+export function UiV2Provider({
+  enabled,
+  children,
+}: {
+  enabled: boolean;
+  children: ReactNode;
+}) {
+  return <UiV2Context.Provider value={enabled}>{children}</UiV2Context.Provider>;
+}
+
+export function useUiV2(): boolean {
+  return useContext(UiV2Context);
+}
 
 /**
  * Imposta `data-ui="v2"` su <html> mentre si è in uno spazio con il flag

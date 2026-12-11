@@ -15,6 +15,8 @@ import { ClientsPageClient } from "./clients-page-client";
 import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Users } from "lucide-react";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { ClientsListV2 } from "./v2/clients-list-v2";
 
 export default async function Page({
   params,
@@ -51,6 +53,26 @@ export default async function Page({
           country.toUpperCase(),
       )
     : allClients;
+
+  // UI v2: lista nuova solo con il flag acceso; sotto, la pagina di oggi invariata.
+  if (await getUiV2EnabledForSite(siteId)) {
+    return (
+      <ClientsListV2
+        clients={clients}
+        domain={domain}
+        rowInsights={rowInsights}
+        title={verticalProfile.pageCopy.clientsTitle}
+        subtitle={verticalProfile.pageCopy.clientsSubtitle}
+        actions={
+          <>
+            <DialogImportCSV />
+            <ButtonExportCSV />
+            <DialogCreate />
+          </>
+        }
+      />
+    );
+  }
 
   return (
     <PageLayout>

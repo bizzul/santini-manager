@@ -10,7 +10,7 @@ import {
 } from '../setup/mocks';
 
 function withZeroProjectCounts<T extends object>(kanbans: T[]) {
-  return kanbans.map((kanban) => ({ ...kanban, projectCount: 0 }));
+  return kanbans.map((kanban) => ({ ...kanban, projectCount: 0, openCount: 0, lateCount: 0 }));
 }
 
 // Mock dependencies
@@ -108,8 +108,8 @@ describe('Kanban - getKanbans', () => {
     const result = await getKanbans('test-domain');
 
     expect(result).toEqual([
-      { ...mockKanbans[0], projectCount: 3 },
-      { ...mockKanbans[1], projectCount: 1 },
+      { ...mockKanbans[0], projectCount: 3, openCount: 3, lateCount: 0 },
+      { ...mockKanbans[1], projectCount: 1, openCount: 1, lateCount: 0 },
     ]);
   });
 

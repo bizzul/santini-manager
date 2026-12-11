@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DOCUMENT_TYPE_IDS } from "@/lib/documenti/document-types";
+import { ALL_DOCUMENT_TYPE_IDS } from "@/lib/documenti/document-types";
 import { parseAiNumber } from "@/lib/documenti/parse-ai-number";
 
 const aiNumber = z.preprocess((value) => {
@@ -20,7 +20,7 @@ const aiBoolean = z.preprocess((value) => {
   return value;
 }, z.boolean());
 
-export const TipoDocumentoEnum = z.enum(DOCUMENT_TYPE_IDS);
+export const TipoDocumentoEnum = z.enum(ALL_DOCUMENT_TYPE_IDS);
 export type TipoDocumento = z.infer<typeof TipoDocumentoEnum>;
 
 export const UnitaEnum = z.enum([
@@ -53,6 +53,9 @@ export const DestinatarioInputSchema = z.object({
   cap: z.string().nullable().optional(),
   citta: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
+  /** «Vostro riferimento» e «Vostro ordine» (generatore v2), facoltativi. */
+  riferimento: z.string().nullable().optional(),
+  ordine: z.string().nullable().optional(),
 });
 
 export type DestinatarioInput = z.infer<typeof DestinatarioInputSchema>;
@@ -192,12 +195,41 @@ export const DestinatarioArricchitoSchema = AIDestinatarioSchema.extend({
   fornitoreId: z.number().nullable().optional(),
   isNuovo: z.boolean(),
   email: z.string().nullable().optional(),
+  /** «Vostro riferimento» (UI v2), facoltativo. */
+  riferimento: z.string().nullable().optional(),
+  /** «Vostro ordine» della conferma d'ordine (UI v2), facoltativo. */
+  ordine: z.string().nullable().optional(),
 });
 
 export const TotaliDocumentoSchema = z.object({
   totNetto: z.number(),
   iva: z.number(),
   totaleCHF: z.number(),
+});
+
+const MomentoRataEnum = z.enum(["conferma", "produzione", "posa", "collaudo", "data"]);
+
+/**
+ * Piano di pagamento della conferma d'ordine (UI v2): rate in % o CHF, il
+ * saldo è il resto. Regole in `lib/documenti/piano-pagamento.ts`.
+ */
+export const PianoPagamentoSchema = z.object({
+  versione: z.literal(1),
+  rate: z.array(
+    z.object({
+      n: z.number().int(),
+      etichetta: z.string().default(""),
+      percentuale: z.number().nullable(),
+      importo: z.number().nullable(),
+      momento: MomentoRataEnum,
+      data: z.string().nullable().optional(),
+    }),
+  ),
+  saldo: z.object({
+    momento: MomentoRataEnum,
+    data: z.string().nullable().optional(),
+    giorni: z.number().nullable().optional(),
+  }),
 });
 
 export const DocumentoArricchitoSchema = z.object({
@@ -211,6 +243,13 @@ export const DocumentoArricchitoSchema = z.object({
   corpoTesto: z.string().nullable().optional(),
   totali: TotaliDocumentoSchema.optional(),
   allegati: z.array(AllegatoSchema).optional(),
+  /** Solo conferma d'ordine in UI v2. */
+  pianoPagamento: PianoPagamentoSchema.nullable().optional(),
+  /**
+   * UI v2, nuova offerta: indirizzo dei lavori della card che nasce nel
+   * Kanban Offerte (`Task.luogo`). Non si registra in `documenti`.
+   */
+  indirizzoLavori: z.string().max(300).nullable().optional(),
 });
 
 export type DocumentoArricchito = z.infer<typeof DocumentoArricchitoSchema>;
@@ -233,6 +272,10 @@ export const SaveDocumentRequestSchema = DocumentoArricchitoSchema.extend({
   sourceText: z.string().optional(),
   taskId: z.number().nullable().optional(),
   documentoId: z.string().uuid().optional(),
+  /** Generatore v2 (L2-6): «Salva bozza» o salvataggio definitivo. */
+  stato: z.enum(["bozza", "definitivo"]).optional(),
+  /** Generatore v2: regole della strada unica (solo con `ui_v2_enabled`). */
+  origine: z.literal("generatore_v2").optional(),
 });
 
 export type SaveDocumentRequest = z.infer<typeof SaveDocumentRequestSchema>;

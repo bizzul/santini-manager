@@ -37,7 +37,7 @@ export type ClientWithAction = Client & {
 };
 
 // Handler for inline editing clients
-const createClientEditHandler = (domain: string) => {
+export const createClientEditHandler = (domain: string) => {
   return async (
     rowData: ClientWithAction,
     field: string,

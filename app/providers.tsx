@@ -13,6 +13,7 @@ import { PwaRegister } from "@/components/pwa/pwa-register";
 import { PwaHomeGate } from "@/components/pwa/pwa-home-gate";
 import { OreModeGate } from "@/components/pwa/ore-mode-gate";
 import { QUERY_CACHE_PERSIST_KEY } from "@/lib/cache-keys";
+import { SHOW_AI_ASSISTANTS } from "@/lib/feature-visibility";
 
 // Query keys that should be persisted to localStorage
 // ONLY persist stable data that doesn't affect navigation or permissions
@@ -85,10 +86,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ModalProvider>
       <ThemeProviders>
         <SessionMonitor />
-        <Suspense>
-          <GlobalSupportAssistant />
-          <GlobalVoiceAssistant />
-        </Suspense>
+        {SHOW_AI_ASSISTANTS ? (
+          <Suspense>
+            <GlobalSupportAssistant />
+            <GlobalVoiceAssistant />
+          </Suspense>
+        ) : null}
         <PwaRegister />
         <PwaHomeGate />
         <OreModeGate />
