@@ -26,6 +26,11 @@ export async function saveDocumento(
     taskId?: number | null;
     status?: "draft" | "final";
     documentoId?: string;
+    /**
+     * Totali da registrare al posto di quelli calcolati dalle righe. Solo per
+     * la fattura finale di UI v2 (righe = supplementi, totale = saldo).
+     */
+    totaliOverride?: { totNetto: number; iva: number; totaleCHF: number };
   },
 ): Promise<SavedDocumentResult> {
   const typeConfig = getDocumentTypeConfig(documento.tipoDocumento);
@@ -52,6 +57,9 @@ export async function saveDocumento(
       };
     });
     totali = calcolaTotaliDocumento(righeConTotali, documento.tipoDocumento);
+  }
+  if (options?.totaliOverride) {
+    totali = options.totaliOverride;
   }
 
   const status = options?.status ?? "final";

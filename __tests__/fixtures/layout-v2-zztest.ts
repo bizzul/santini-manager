@@ -4,6 +4,8 @@
  */
 import type { LayoutV2DocRow, LayoutV2RigaRow, LayoutV2TaskRow } from "@/lib/documenti/layout-v2";
 import type { DocumentTemplate } from "@/lib/documenti/template-types";
+import type { DocumentoRiepilogo } from "@/lib/documenti/layout-v2/fatture";
+
 
 export const ZZTEST_TEMPLATE: Pick<DocumentTemplate, "mittente" | "banca" | "colori" | "testiDocumenti"> = {
   mittente: {
@@ -177,3 +179,67 @@ export function zztestDoc(
     ...overrides,
   };
 }
+
+// ---------- Fatture (L2-3) ----------
+
+export const ZZTEST_CONFERMA_DOC: DocumentoRiepilogo = {
+  id: "zztest-conferma",
+  tipo_documento: "CONFERMA",
+  numero: "26 - 231",
+  created_at: "2026-09-24T09:00:00Z",
+  status: "final",
+  tot_netto: 18450,
+  iva: 1494.45,
+  totale_chf: 19944.45,
+  condizioni_pagamento: [
+    "30 % alla conferma d'ordine (fattura d'acconto), saldo a collaudo, 30 giorni netto.",
+  ],
+};
+
+export const ZZTEST_ACCONTO_DOC = {
+  id: "zztest-acconto",
+  tipo_documento: "FATTURA_ACCONTO" as const,
+  numero: "26 - 240",
+  created_at: "2026-10-01T09:00:00Z",
+  status: "final",
+  oggetto: "ZZTEST Residenza Al Lago, app. 3 – porta d'entrata e finestre",
+  destinatario: ZZTEST_DESTINATARIO,
+  condizioni_pagamento: ["10 giorni netto"],
+  tot_netto: 5535,
+  iva: 448.34,
+  totale_chf: 5983.34,
+};
+
+export const ZZTEST_FINALE_DOC = {
+  id: "zztest-finale",
+  tipo_documento: "FATTURA_FINALE" as const,
+  numero: "27 - 012",
+  created_at: "2027-01-20T09:00:00Z",
+  status: "final",
+  oggetto: "ZZTEST Residenza Al Lago, app. 3 – porta d'entrata e finestre",
+  destinatario: ZZTEST_DESTINATARIO,
+  condizioni_pagamento: ["30 giorni netto"],
+};
+
+export const ZZTEST_SUPPLEMENTI: LayoutV2RigaRow[] = [
+  {
+    art: "SUP-0041",
+    descrizione: "Maniglione esterno in acciaio inox, L 800 mm",
+    descrizione_estesa: "Supplemento richiesto in cantiere il 14.01.2027, confermato dal cliente.",
+    unita: "pz",
+    quantita: 1,
+    prezzo_unitario: 320,
+    totale_riga: 320,
+  },
+];
+
+export const ZZTEST_DOCUMENTI_CARD: DocumentoRiepilogo[] = [
+  ZZTEST_CONFERMA_DOC,
+  ZZTEST_ACCONTO_DOC,
+];
+
+export const ZZTEST_TASK_FATTURE = {
+  ...ZZTEST_TASK,
+  unique_code: "26-214",
+  data_collaudo: "2027-01-15",
+};

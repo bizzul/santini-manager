@@ -11,6 +11,10 @@ import {
 import { fetchSiteDocumenti } from "@/lib/documenti/fetch-site-documenti";
 import { saveDocumento } from "@/lib/documenti/save-document";
 import { logger } from "@/lib/logger";
+import { isUiV2DocumentType } from "@/lib/documenti/document-types";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { FatturaV2Error, prepareFatturaV2ForSave } from "@/lib/documenti/layout-v2/fatture";
+import { loadDocumentiCard } from "@/lib/documenti/layout-v2/fatture.server";
 
 const log = logger.scope("DocumentiAPI");
 
@@ -127,11 +131,45 @@ export async function POST(req: NextRequest) {
       offerCreated = true;
     }
 
-    const saved = await saveDocumento(serviceClient, siteId, documento, {
+    // Fatture di UI v2: solo con ui_v2_enabled; righe e totali dalla
+    // conferma d'ordine definitiva della card. Senza conferma: nessun documento.
+    let documentoDaSalvare = documento;
+    let totaliOverride: { totNetto: number; iva: number; totaleCHF: number } | undefined;
+    if (isUiV2DocumentType(documento.tipoDocumento)) {
+      if (!(await getUiV2EnabledForSite(siteId))) {
+        const message = "Questo tipo di documento non è disponibile in questo spazio.";
+        return NextResponse.json({ error: message, message, errors: [message] }, { status: 400 });
+      }
+      try {
+        const prepared = prepareFatturaV2ForSave({
+          tipo: documento.tipoDocumento,
+          taskId: resolvedTaskId,
+          righe: documento.righe,
+          documentiCard: await loadDocumentiCard(serviceClient, siteId, resolvedTaskId),
+          documentoId,
+        });
+        if (prepared.tipo === "FATTURA_ACCONTO") {
+          documentoDaSalvare = { ...documento, righe: prepared.righe };
+        } else {
+          totaliOverride = prepared.totali;
+        }
+      } catch (error) {
+        if (error instanceof FatturaV2Error) {
+          return NextResponse.json(
+            { error: error.message, message: error.message, errors: [error.message] },
+            { status: 422 },
+          );
+        }
+        throw error;
+      }
+    }
+
+    const saved = await saveDocumento(serviceClient, siteId, documentoDaSalvare, {
       sourceText,
       taskId: resolvedTaskId,
       status: "final",
       documentoId,
+      ...(totaliOverride ? { totaliOverride } : {}),
     });
 
     if (siteDomain) {
