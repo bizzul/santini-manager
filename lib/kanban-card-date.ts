@@ -30,3 +30,21 @@ export function getKanbanCardDate(task: TaskDateSource, kanban: KanbanDateSource
   }
   return task.deliveryDate || null;
 }
+
+/**
+ * Card oltre il termine: stessa regola del badge di ritardo della card Kanban
+ * (`Card.tsx`, stati "late" e "critical"): data della card passata rispetto a
+ * oggi, salvo la colonna SPEDITO. Date a giorno intero, ora locale.
+ */
+export function isKanbanCardLate(
+  cardDate: string | null | undefined,
+  columnIdentifier: string | null | undefined,
+  today: Date = new Date(),
+): boolean {
+  if (!cardDate || columnIdentifier === "SPEDITO") return false;
+  const [y, m, d] = cardDate.split("T")[0].split("-").map(Number);
+  if (!y || !m || !d) return false;
+  const due = new Date(y, m - 1, d);
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((due.getTime() - start.getTime()) / 86_400_000) < 0;
+}

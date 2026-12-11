@@ -5,7 +5,9 @@ import { getSiteData } from "@/lib/fetchers";
 import { getUserContext } from "@/lib/auth-utils";
 import { isAdminOrSuperadmin } from "@/lib/permissions";
 import {
+  tallyOpenAndLateByKanban,
   tallyProjectsByKanbanId,
+  withOpenCounts,
   withProjectCounts,
 } from "@/lib/kanban/project-counts";
 
@@ -21,7 +23,9 @@ async function fetchProjectCountRows(
   try {
     let query = supabase
       .from("Task")
-      .select("kanbanId")
+      .select(
+        "kanbanId, kanbanColumnId, deliveryDate, produzione_data_fine, termine_produzione",
+      )
       .eq("archived", false);
 
     if (siteId && typeof (query as { eq?: unknown }).eq === "function") {
@@ -109,9 +113,11 @@ export async function getKanbans(options?: string | GetKanbansOptions) {
       throw new Error("Failed to fetch kanbans");
     }
 
-    const kanbansWithCounts = withProjectCounts(
-      kanbans || [],
-      tallyProjectsByKanbanId(projectCountRows),
+    // projectCount: significato invariato (lo usa anche la dashboard).
+    // openCount / lateCount: card aperte e in ritardo per il menù UI v2.
+    const kanbansWithCounts = withOpenCounts(
+      withProjectCounts(kanbans || [], tallyProjectsByKanbanId(projectCountRows)),
+      tallyOpenAndLateByKanban(projectCountRows as any[], kanbans || []),
     );
 
     // If admin/superadmin, return all kanbans
