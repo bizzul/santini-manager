@@ -637,6 +637,7 @@ export function OffertaWizard({
               categorie={
                 haPosizioni(draft.tipoDocumento) ? (
                   <CategorieSelector
+                    incorporato
                     domain={domain}
                     value={categorieScelte}
                     onChange={setCategorieScelte}

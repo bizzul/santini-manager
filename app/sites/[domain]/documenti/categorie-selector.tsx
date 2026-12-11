@@ -23,6 +23,11 @@ interface CategorieSelectorProps {
   value: string[];
   onChange: (ids: string[]) => void;
   onTemplatesLoaded?: (templates: OffertaTemplate[]) => void;
+  /**
+   * Generatore v2: già dentro il riquadro «Categorie da offrire» del passo 1.
+   * Niente card né titolo propri (una sola card, un solo titolo).
+   */
+  incorporato?: boolean;
 }
 
 export function CategorieSelector({
@@ -30,6 +35,7 @@ export function CategorieSelector({
   value,
   onChange,
   onTemplatesLoaded,
+  incorporato = false,
 }: CategorieSelectorProps) {
   const [templates, setTemplates] = useState<OffertaTemplate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,20 +80,25 @@ export function CategorieSelector({
     return null;
   }
 
+  const riepilogo =
+    value.length === 0 ? "Nessuna selezionata" : `${value.length} selezionate · ${nRighe} righe base`;
+
   return (
-    <div className={`${OW.card} space-y-3`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className={OW.cardTitle}>Categorie da offrire</h2>
-        <span className={OW.cardHint}>
-          {value.length === 0
-            ? "Nessuna selezionata"
-            : `${value.length} selezionate · ${nRighe} righe base`}
-        </span>
-      </div>
-      <p className={OW.cardHint}>
-        Ogni categoria porta al passo successivo le sue posizioni ricorrenti,
-        già scritte. Restano da compilare misure e quantità.
-      </p>
+    <div className={incorporato ? "space-y-3" : `${OW.card} space-y-3`}>
+      {incorporato ? (
+        <p className="m-0 text-[length:var(--v2-fs-secondary)] text-muted-foreground">{riepilogo}</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className={OW.cardTitle}>Categorie da offrire</h2>
+            <span className={OW.cardHint}>{riepilogo}</span>
+          </div>
+          <p className={OW.cardHint}>
+            Ogni categoria porta al passo successivo le sue posizioni ricorrenti,
+            già scritte. Restano da compilare misure e quantità.
+          </p>
+        </>
+      )}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {templates.map((t) => {
           const attivo = value.includes(t.id);
