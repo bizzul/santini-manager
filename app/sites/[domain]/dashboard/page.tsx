@@ -21,6 +21,7 @@ import { MagicDashboard3DLauncher } from "@/components/dashboard-3d/MagicDashboa
 import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { DashboardPageV2, DashboardGridV2 } from "@/components/dashboard/v2/dashboard-page-v2";
+import { SHOW_MAGIC_DASHBOARD } from "@/lib/feature-visibility";
 
 export async function generateMetadata({
   params,
@@ -120,11 +121,13 @@ export default async function SiteDashboardPage({
           </DashboardGridV2>
           <LatestNotifications siteId={siteContext.siteId} />
         </DashboardPageV2>
-        <MagicDashboard3DLauncher
-          domain={domain}
-          siteId={siteContext.siteId}
-          userId={userContext.userId || userContext.user.id}
-        />
+        {SHOW_MAGIC_DASHBOARD ? (
+          <MagicDashboard3DLauncher
+            domain={domain}
+            siteId={siteContext.siteId}
+            userId={userContext.userId || userContext.user.id}
+          />
+        ) : null}
       </>
     );
   }
@@ -153,11 +156,13 @@ export default async function SiteDashboardPage({
           <LatestNotifications siteId={siteContext.siteId} />
         </div>
       </PageContent>
-      <MagicDashboard3DLauncher
-        domain={domain}
-        siteId={siteContext.siteId}
-        userId={userContext.userId || userContext.user.id}
-      />
+      {SHOW_MAGIC_DASHBOARD ? (
+        <MagicDashboard3DLauncher
+          domain={domain}
+          siteId={siteContext.siteId}
+          userId={userContext.userId || userContext.user.id}
+        />
+      ) : null}
     </PageLayout>
   );
 }
