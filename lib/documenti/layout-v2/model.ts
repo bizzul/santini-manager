@@ -16,9 +16,14 @@ import type {
 
 export const ALTRE_POSIZIONI = "Altre posizioni";
 
-export const DOC_TYPE_TITLE: Record<LayoutV2DocType, string> = {
+/** Tipi con impaginazione v2, comprese le fatture di UI v2. */
+export type LayoutV2AnyDocType = LayoutV2DocType | "FATTURA_ACCONTO" | "FATTURA_FINALE";
+
+export const DOC_TYPE_TITLE: Record<LayoutV2AnyDocType, string> = {
   OFFERTA: "Offerta",
   CONFERMA: "Conferma d'ordine",
+  FATTURA_ACCONTO: "Fattura d'acconto",
+  FATTURA_FINALE: "Fattura",
 };
 
 function clean(value: string | null | undefined): string {
@@ -103,7 +108,7 @@ export function companyHeaderLines(m: LayoutV2Mittente): { text: string; bold?: 
 
 /** Piede: [ditta · IVA], [IBAN], [«Tipo numero · Pagina n di m»]; il sito va a parte. */
 export function footerParts(
-  input: Pick<LayoutV2Input, "mittente" | "banca" | "tipo" | "numero">,
+  input: Pick<LayoutV2Input, "mittente" | "banca" | "numero"> & { tipo: LayoutV2AnyDocType },
   page: number,
   pages: number,
 ): { left: string; middle: string; right: string; sito: string } {
@@ -147,7 +152,7 @@ export function documentInfoRows(
 }
 
 /** Destinatario nella finestra della busta: niente riga mittente, niente «Referente». */
-export function recipientLines(input: LayoutV2Input): string[] {
+export function recipientLines(input: Pick<LayoutV2Input, "destinatario">): string[] {
   const d = input.destinatario;
   const luogo = [clean(d.cap), clean(d.citta)].filter(Boolean).join(" ");
   return [
@@ -176,11 +181,16 @@ export const DEFAULT_OPENING_TEXT: Record<LayoutV2DocType, string> = {
     "Le chiediamo di verificare posizioni, misure e date e di ritornarci una copia firmata entro 5 giorni.",
 };
 
+/** Appellativo: «Gentile {a.c.a.},» oppure «Gentili signore e signori,». */
+export function salutationFor(destinatario: Pick<LayoutV2Input["destinatario"], "aca">): string {
+  const aca = clean(destinatario.aca);
+  return aca ? `Gentile ${aca},` : "Gentili signore e signori,";
+}
+
 /** Apertura: appellativo e nome a capo, poi il testo. Nessuna frase su prezzi e IVA. */
 export function openingText(input: LayoutV2Input): { salutation: string; body: string } {
-  const aca = clean(input.destinatario.aca);
   return {
-    salutation: aca ? `Gentile ${aca},` : "Gentili signore e signori,",
+    salutation: salutationFor(input.destinatario),
     body: clean(input.testi?.apertura) || DEFAULT_OPENING_TEXT[input.tipo],
   };
 }
@@ -254,7 +264,7 @@ export function runningHeader(input: LayoutV2Input): string {
 }
 
 /** Nome del file: «offerta-26-214.pdf». */
-export function layoutV2Filename(input: Pick<LayoutV2Input, "tipo" | "numero">): string {
+export function layoutV2Filename(input: { tipo: LayoutV2AnyDocType; numero?: string | null }): string {
   const slug = `${DOC_TYPE_TITLE[input.tipo]} ${clean(input.numero)}`
     .toLowerCase()
     .normalize("NFD")

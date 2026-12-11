@@ -7,17 +7,8 @@
  * Non usa la carta intestata pdfme dello spazio: dal template prende solo
  * logo, mittente e banca (decisione dell'11.12.2026).
  */
+import { PDFDocument, type PDFPage, type RGB } from "@pdfme/pdf-lib";
 import {
-  PDFDocument,
-  StandardFonts,
-  rgb,
-  type PDFFont,
-  type PDFImage,
-  type PDFPage,
-  type RGB,
-} from "@pdfme/pdf-lib";
-import {
-  companyHeaderLines,
   conditionsBlock,
   documentInfoRows,
   footerParts,
@@ -33,20 +24,25 @@ import {
 } from "./model";
 import { paginateFlow, type FlowBlock } from "./paginate";
 import type { LayoutV2Input, LayoutV2Riga } from "./types";
-
-const MM = 72 / 25.4;
-const PAGE_W = 210 * MM;
-const PAGE_H = 297 * MM;
-const LEFT = 20 * MM;
-const RIGHT = PAGE_W - 15 * MM;
-const CONTENT_W = RIGHT - LEFT;
-const FLOW_BOTTOM = PAGE_H - 22 * MM;
-const FLOW_TOP_NEXT = 31 * MM;
-
-const INK = rgb(0x1d / 255, 0x1d / 255, 0x1c / 255);
-const MUTED = rgb(0x5b / 255, 0x61 / 255, 0x68 / 255);
-const BODY = rgb(0x3c / 255, 0x42 / 255, 0x48 / 255);
-const HAIRLINE = rgb(0xd9 / 255, 0xdc / 255, 0xe0 / 255);
+import {
+  BODY,
+  CONTENT_W,
+  FLOW_BOTTOM,
+  FLOW_TOP_NEXT,
+  HAIRLINE,
+  INK,
+  LEFT,
+  MM,
+  MUTED,
+  PAGE_H,
+  PAGE_W,
+  RIGHT,
+  baselineFromTop,
+  createCanvas,
+  tint,
+  wrap,
+  yFromTop,
+} from "./canvas";
 
 /** Colonne: Pos. · Art. · Descrizione · Q · U · Prezzo · Sc. % · Importo. */
 const COL_GAP = 2.2 * MM;
@@ -76,83 +72,6 @@ function columns() {
 }
 const COLS = columns();
 
-function hexToRgb(hex: string | null | undefined, fallback: RGB): RGB {
-  const m = /^#?([0-9a-f]{6})$/i.exec((hex ?? "").trim());
-  if (!m) return fallback;
-  const n = parseInt(m[1], 16);
-  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
-}
-
-function tint(color: RGB, amount: number): RGB {
-  const mix = (c: number) => c + (1 - c) * amount;
-  return rgb(mix(color.red), mix(color.green), mix(color.blue));
-}
-
-/** Testo da coordinate "dall'alto": y = PAGE_H - top. */
-const yFromTop = (top: number) => PAGE_H - top;
-
-type Fonts = { regular: PDFFont; bold: PDFFont };
-
-/**
- * Helvetica standard copre solo WinAnsi: i caratteri che non sa scrivere
- * diventano "?" invece di far fallire il PDF.
- */
-function makeSanitizer(fonts: Fonts) {
-  const cache = new Map<string, boolean>();
-  const ok = (ch: string) => {
-    let v = cache.get(ch);
-    if (v === undefined) {
-      try {
-        fonts.regular.encodeText(ch);
-        fonts.bold.encodeText(ch);
-        v = true;
-      } catch {
-        v = false;
-      }
-      cache.set(ch, v);
-    }
-    return v;
-  };
-  return (text: string) =>
-    Array.from(text.replace(/\t/g, " ").replace(/\r/g, ""))
-      .map((ch) => (ch === "\n" || ok(ch) ? ch : "?"))
-      .join("");
-}
-
-function wrap(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
-  const out: string[] = [];
-  for (const paragraph of text.split("\n")) {
-    const words = paragraph.split(/\s+/).filter(Boolean);
-    if (!words.length) {
-      out.push("");
-      continue;
-    }
-    let line = "";
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, size) <= maxWidth || !line) {
-        line = candidate;
-      } else {
-        out.push(line);
-        line = word;
-      }
-      // Parola più larga della colonna: si spezza a caratteri.
-      while (font.widthOfTextAtSize(line, size) > maxWidth && line.length > 1) {
-        let cut = line.length - 1;
-        while (cut > 1 && font.widthOfTextAtSize(line.slice(0, cut), size) > maxWidth) cut--;
-        out.push(line.slice(0, cut));
-        line = line.slice(cut);
-      }
-    }
-    out.push(line);
-  }
-  return out;
-}
-
-/** Linea di base di un testo di corpo `size` dentro una riga alta `lineHeight`, dall'alto. */
-const baselineFromTop = (top: number, size: number, lineHeight: number) =>
-  top + (lineHeight - size) / 2 + size * 0.8;
-
 type RowLayout = {
   riga: LayoutV2Riga & { pos: number };
   artLines: string[];
@@ -180,46 +99,8 @@ export async function renderLayoutV2Pdf(
   pdf.setTitle(`${titleParts(input).title} ${input.numero ?? ""}`.trim());
   pdf.setProducer("FDM");
   pdf.setCreator("FDM");
-  const fonts: Fonts = {
-    regular: await pdf.embedFont(StandardFonts.Helvetica),
-    bold: await pdf.embedFont(StandardFonts.HelveticaBold),
-  };
-  const s = makeSanitizer(fonts);
-  let logo: PDFImage | null = null;
-  if (input.logoPng && input.logoPng.length) {
-    try {
-      logo = await pdf.embedPng(input.logoPng);
-    } catch {
-      logo = null;
-    }
-  }
-  const accent = hexToRgb(input.accentColor, INK);
-
-  const text = (
-    page: PDFPage,
-    value: string,
-    x: number,
-    baselineTop: number,
-    size: number,
-    opts: { bold?: boolean; color?: RGB; align?: "left" | "right" | "center"; width?: number } = {},
-  ) => {
-    const str = s(value);
-    if (!str) return;
-    const font = opts.bold ? fonts.bold : fonts.regular;
-    const w = font.widthOfTextAtSize(str, size);
-    let drawX = x;
-    if (opts.align === "right") drawX = x + (opts.width ?? 0) - w;
-    if (opts.align === "center") drawX = x + ((opts.width ?? 0) - w) / 2;
-    page.drawText(str, { x: drawX, y: yFromTop(baselineTop), size, font, color: opts.color ?? INK });
-  };
-  const hline = (page: PDFPage, top: number, thickness: number, color: RGB, x1 = LEFT, x2 = RIGHT) => {
-    page.drawLine({
-      start: { x: x1, y: yFromTop(top) },
-      end: { x: x2, y: yFromTop(top) },
-      thickness,
-      color,
-    });
-  };
+  const canvas = await createCanvas(pdf, { logoPng: input.logoPng, accentColor: input.accentColor });
+  const { fonts, s, accent, text, hline } = canvas;
 
   // ---------- Misure dei blocchi del flusso ----------
   const capitoli = groupRigheByCapitolo(input.righe);
@@ -322,14 +203,8 @@ export async function renderLayoutV2Pdf(
   blocks.push({ kind: "closing", height: SIGNATURES_H });
 
   // ---------- Pagina 1: quanto spazio resta al flusso ----------
-  const infoRows = documentInfoRows(input);
-  const infoLabelW = 33 * MM;
-  const infoValueW = 88 * MM - infoLabelW - 3 * MM;
-  const infoLayout = infoRows.map((r) => ({ ...r, lines: wrap(s(r.value), r.strong ? fonts.bold : fonts.regular, 8.3, infoValueW) }));
-  const infoBottom = infoLayout.reduce((top, r) => top + r.lines.length * 8.3 * 1.38 + 1.1 * MM, 44 * MM);
-  const recipient = recipientLines(input).map((l) => wrap(s(l), fonts.regular, 10, 77 * MM)).flat();
-  const recipientBottom = 44 * MM + recipient.length * 10 * 1.4;
-  const flowTopFirst = Math.max(86 * MM, infoBottom + 6 * MM, recipientBottom + 6 * MM);
+  const firstHeader = canvas.layoutFirstHeader(documentInfoRows(input), recipientLines(input));
+  const flowTopFirst = firstHeader.flowTop;
 
   const pagesPlan = paginateFlow(blocks, {
     firstPageHeight: FLOW_BOTTOM - flowTopFirst,
@@ -340,67 +215,9 @@ export async function renderLayoutV2Pdf(
   const totalPages = pagesPlan.length;
 
   // ---------- Disegno ----------
-  const drawFirstHeader = (page: PDFPage) => {
-    if (logo) {
-      const h = 17 * MM;
-      const w = Math.min((logo.width / logo.height) * h, 80 * MM);
-      page.drawImage(logo, { x: LEFT, y: yFromTop(11 * MM + h), width: w, height: (w / logo.width) * logo.height });
-    }
-    let top = 12 * MM;
-    for (const line of companyHeaderLines(input.mittente)) {
-      text(page, line.text, LEFT, baselineFromTop(top, 7.5, 7.5 * 1.45), 7.5, {
-        bold: line.bold,
-        color: line.bold ? INK : MUTED,
-        align: "right",
-        width: CONTENT_W,
-      });
-      top += 7.5 * 1.45;
-    }
-    hline(page, 33 * MM, 0.4, HAIRLINE);
-
-    let infoTop = 44 * MM;
-    for (const r of infoLayout) {
-      const lh = 8.3 * 1.38;
-      text(page, r.label, LEFT, baselineFromTop(infoTop, 8.3, lh), 8.3, { color: MUTED });
-      r.lines.forEach((line, i) => {
-        text(page, line, LEFT + infoLabelW + 3 * MM, baselineFromTop(infoTop + i * lh, 8.3, lh), 8.3, { bold: r.strong });
-      });
-      infoTop += r.lines.length * lh + 1.1 * MM;
-    }
-
-    let recTop = 44 * MM;
-    for (const line of recipient) {
-      text(page, line, 118 * MM, baselineFromTop(recTop, 10, 10 * 1.4), 10);
-      recTop += 10 * 1.4;
-    }
-  };
-
-  const drawNextHeader = (page: PDFPage) => {
-    if (logo) {
-      const h = 10 * MM;
-      const w = Math.min((logo.width / logo.height) * h, 60 * MM);
-      page.drawImage(logo, { x: LEFT, y: yFromTop(10 * MM + h), width: w, height: (w / logo.width) * logo.height });
-    }
-    text(page, runningHeader(input), LEFT, baselineFromTop(12.5 * MM, 8, 8 * 1.38), 8, {
-      color: MUTED,
-      align: "right",
-      width: CONTENT_W,
-    });
-    hline(page, 23 * MM, 0.5, HAIRLINE);
-  };
-
-  const drawFooter = (page: PDFPage, n: number) => {
-    const f = footerParts(input, n, totalPages);
-    const lineTop = PAGE_H - 9 * MM - 2 * MM - 6.8 * 1.38;
-    hline(page, lineTop, 0.4, HAIRLINE);
-    const base = baselineFromTop(lineTop + 2 * MM, 6.8, 6.8 * 1.38);
-    text(page, f.left, LEFT, base, 6.8, { color: MUTED });
-    text(page, f.middle, LEFT, base, 6.8, { color: MUTED, align: "center", width: CONTENT_W });
-    text(page, f.right, LEFT, base, 6.8, { color: MUTED, align: "right", width: CONTENT_W });
-    if (f.sito) {
-      text(page, f.sito, LEFT, PAGE_H - 4.5 * MM - 7.5 * 0.25, 7.5, { bold: true, align: "center", width: CONTENT_W });
-    }
-  };
+  const drawFirstHeader = (page: PDFPage) => canvas.drawFirstHeader(page, input.mittente, firstHeader);
+  const drawNextHeader = (page: PDFPage) => canvas.drawNextHeader(page, runningHeader(input));
+  const drawFooter = (page: PDFPage, n: number) => canvas.drawFooter(page, footerParts(input, n, totalPages));
 
   const drawTableHeader = (page: PDFPage, top: number) => {
     hline(page, top, 1, INK);
