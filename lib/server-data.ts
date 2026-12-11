@@ -1506,7 +1506,7 @@ export const fetchTasks = cache(async (siteId: string) => {
 const TASK_WITH_RELATIONS_SELECT = `
             *,
             Kanban!kanbanId (id, title),
-            KanbanColumn!kanbanColumnId (id, title),
+            KanbanColumn!kanbanColumnId (id, title, column_type),
             Client!clientId (businessName, individualFirstName, individualLastName, zipCode, address, city, countryCode),
             SellProduct!sellProductId (name, type, category_id, category:sellproduct_categories(id, name, color)),
             Action (id, createdAt, User (picture, authId, given_name))

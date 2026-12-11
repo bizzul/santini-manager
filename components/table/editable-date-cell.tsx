@@ -23,6 +23,8 @@ export type EditableDateCellProps<T = any> = {
   placeholder?: string;
   className?: string;
   disabled?: (date: Date) => boolean;
+  /** UI v2: formato della data mostrata (assente = gg.mm.aa di oggi). */
+  formatDisplay?: (date: Date) => string;
 };
 
 function formatDate(date: Date): string {
@@ -41,6 +43,7 @@ export function EditableDateCell<T = any>({
   placeholder = "-",
   className,
   disabled,
+  formatDisplay = formatDate,
 }: EditableDateCellProps<T>) {
   const [open, setOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -60,7 +63,7 @@ export function EditableDateCell<T = any>({
   }, [value]);
 
   const displayDate = optimisticDate ?? (isValidDate ? currentDate : null);
-  const formattedDate = displayDate ? formatDate(displayDate) : null;
+  const formattedDate = displayDate ? formatDisplay(displayDate) : null;
 
   const handleSelect = useCallback(
     async (date: Date | undefined) => {

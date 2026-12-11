@@ -71,6 +71,10 @@ export const V2Button = forwardRef<HTMLButtonElement, V2ButtonProps>(
   },
 );
 
+/** Classi di un link a sola icona (es. "Modifica" che apre `?edit=`), come `V2IconButton`. */
+export const V2_ICON_LINK_CLASS =
+  "inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground transition-colors hover:bg-[color:var(--v2-row-hover)] hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--focus-ring))] [&_svg]:size-4";
+
 export type V2IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   /** Obbligatoria: il pulsante ha solo l'icona. */
   label: string;

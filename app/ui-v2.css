@@ -346,3 +346,14 @@ html[data-ui="v2"] .v2-skeleton-bar {
 @keyframes v2-pulse {
   50% { opacity: 0.55; }
 }
+
+/* Azioni di testata delle liste v2: i pulsanti dei dialoghi esistenti
+   (Importa, Esporta, Aggiungi…) prendono le misure del modello. */
+html[data-ui="v2"] .v2-header-actions button {
+  min-height: 44px;
+  border-radius: var(--radius-control);
+  font-size: var(--v2-fs-body);
+}
+html[data-ui="v2"] .v2-header-actions button:not([class*="bg-primary"]):not([data-variant="default"]) {
+  border-color: hsl(var(--control-border));
+}
