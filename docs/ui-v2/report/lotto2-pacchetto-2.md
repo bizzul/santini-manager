@@ -68,15 +68,13 @@ Per rigenerarli: `WRITE_LAYOUT_V2_PDFS=1 npx jest __tests__/documenti/layout-v2-
 1. **Carta intestata.** 27 spazi hanno un template. Chi accende `documenti_layout_v2_enabled` perde la propria carta intestata pdfme su offerte e conferme finché il flag resta acceso. Spegnendolo torna esattamente quella di oggi, perché nulla è stato cancellato.
 2. **Riga «Dati:» aperta.** Oggi non ha nessuna fonte: `righe_documento.configurazione` è vuota. C'è solo l'aggancio `rigaDatiFromConfigurazione`, che legge `configurazione.dati` (testo o lista) se un giorno ci sarà. Nessun campo nuovo e nessuna migration.
 3. **Arrotondamento** al centesimo, come il calcolo attuale. Lo 0.05 resta da decidere.
-4. **Testi fissi nel codice** e non nel template dello spazio:
-   - apertura dell'offerta («con piacere le inviamo l'offerta…»);
-   - apertura della conferma («la ringraziamo molto per l'ordine…»);
-   - saluti;
-   - frasi di accettazione.
+4. **Testi personalizzabili per spazio** (decisione dell'11.12.2026, commit `5f749c0`). Chiave facoltativa `testiDocumenti` in `document_template_config` (JSON, nessuna migration):
+   - `saluti`, comune a tutti i tipi;
+   - per `OFFERTA` e `CONFERMA`: `apertura`, `accettazione` (titolo) e `notaAccettazione`.
 
-   Valgono per tutti gli spazi. Se uno spazio deve avere testi diversi, servirà un campo nel template (da decidere).
+   Un testo assente o vuoto lascia il predefinito («con piacere le inviamo l'offerta…», «Con i migliori saluti», ecc.). I campi compaiono nella finestra del template solo con UI v2, con il testo predefinito come suggerimento. I testi lunghi vanno a capo.
 5. **Appellativo.** Se nel destinatario c'è «a.c.a.», l'apertura è «Gentile {a.c.a.},». Se manca, è «Gentili signore e signori,».
-6. **Campi dei mockup omessi perché oggi non hanno una fonte** (non si stampano):
+6. **Campi dei mockup omessi perché oggi non hanno una fonte** (non si stampano; «Vostro riferimento» e nome di chi firma vanno previsti, la fonte è in discussione):
    - validità dell'offerta;
    - «Vostro ordine / riferimento»;
    - data di collaudo;
@@ -90,7 +88,7 @@ Per rigenerarli: `WRITE_LAYOUT_V2_PDFS=1 npx jest __tests__/documenti/layout-v2-
 |---|---|---|
 | Typecheck | 0 errori | 0 errori |
 | Lint | 0 errori, 2132 warning | 0 errori, 2132 warning |
-| Test | 104 suite, 659 passati, 7 saltati | 108 suite, 692 passati, 7 saltati |
+| Test | 104 suite, 659 passati, 7 saltati | 109 suite, 697 passati, 7 saltati |
 
 Test nuovi (33):
 
