@@ -13,7 +13,7 @@ Riferimento visivo: `docs/ui-v2/mockup/16-…23-*.html` (A4, 794 × 1123 px a 96
 | Titolo | Tipo di documento + numero | documento |
 | Apertura | Appellativo e nome del cliente, **a capo**, poi un testo più lungo. Esempio offerta: «Con piacere le inviamo l'offerta per la fornitura e posa delle seguenti posizioni. La ringraziamo molto per la collaborazione e rimaniamo a disposizione per qualsiasi informazione.» **Nessuna frase su prezzi e IVA** | template per tipo + `Client` |
 | Posizioni | Raggruppate per capitolo (categoria del prodotto) con subtotale; un capitolo che continua a pagina 2 riporta «(continua)» | `righe_documento` |
-| Totali | Netto, IVA 8.1 %, totale in evidenza; arrotondamento a 0.05 | calcolo esistente (`lib/documenti/calcolo-totali.ts`) |
+| Totali | Netto, IVA 8.1 %, totale in evidenza; arrotondamento al centesimo (0.05 da decidere, cambia gli importi) | calcolo esistente (`lib/documenti/calcolo-totali.ts`), invariato |
 | Condizioni e firme | Blocco unico «Date, pagamento e condizioni»; firma ditta e accettazione del cliente | template + documento |
 | Pagine seguenti | Testata ridotta | — |
 | Piede | Ditta, n° IVA, IBAN, «Pagina n di m»; **sito web in fondo alla pagina, centrato** | template |
