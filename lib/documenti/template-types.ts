@@ -72,11 +72,15 @@ export interface TestiDocumentoTipo {
   accettazione?: string;
   /** Frase sotto il titolo di accettazione. */
   notaAccettazione?: string;
+  /** Solo offerta: validità, es. «30 giorni dalla data dell'offerta.». */
+  validita?: string;
 }
 
 export interface TestiDocumentiTemplate {
   /** Saluti sopra il nome della ditta (comuni a tutti i tipi). */
   saluti?: string;
+  /** Nome di chi firma, sotto la ditta, es. «Paola Medici, ufficio tecnico». */
+  firmatario?: string;
   OFFERTA?: TestiDocumentoTipo;
   CONFERMA?: TestiDocumentoTipo;
 }
@@ -87,7 +91,7 @@ function optionalTestiTipo(value: unknown): TestiDocumentoTipo | undefined {
   if (!value || typeof value !== "object") return undefined;
   const v = value as Record<string, unknown>;
   const out: TestiDocumentoTipo = {};
-  for (const key of ["apertura", "accettazione", "notaAccettazione"] as const) {
+  for (const key of ["apertura", "accettazione", "notaAccettazione", "validita"] as const) {
     const text = optionalTemplateText(v[key]);
     if (text) out[key] = text;
   }
@@ -103,6 +107,8 @@ export function optionalTestiDocumenti(
   const out: TestiDocumentiTemplate = {};
   const saluti = optionalTemplateText(v.saluti);
   if (saluti) out.saluti = saluti;
+  const firmatario = optionalTemplateText(v.firmatario);
+  if (firmatario) out.firmatario = firmatario;
   for (const tipo of TESTI_DOCUMENTI_TIPI) {
     const t = optionalTestiTipo(v[tipo]);
     if (t) out[tipo] = t;

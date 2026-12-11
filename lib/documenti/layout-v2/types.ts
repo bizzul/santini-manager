@@ -21,6 +21,10 @@ export type LayoutV2Banca = { nome?: string | null; iban?: string | null };
 export type LayoutV2Destinatario = {
   ragioneSociale: string;
   aca?: string | null;
+  /** «Vostro riferimento» (chiave `riferimento` in `documenti.destinatario`). */
+  riferimento?: string | null;
+  /** Solo conferma: «Vostro ordine» (chiave `ordine` in `documenti.destinatario`). */
+  ordine?: string | null;
   via?: string | null;
   cap?: string | null;
   citta?: string | null;
@@ -77,6 +81,9 @@ export type LayoutV2Input = {
 export type LayoutV2Testi = {
   apertura?: string | null;
   saluti?: string | null;
+  firmatario?: string | null;
+  /** Solo offerta. */
+  validita?: string | null;
   accettazione?: string | null;
   notaAccettazione?: string | null;
 };

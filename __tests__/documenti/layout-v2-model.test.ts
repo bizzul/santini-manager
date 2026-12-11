@@ -103,6 +103,7 @@ describe("layout v2: dati", () => {
       { label: "Data", value: "02.09.2026" },
       { label: "Oggetto", value: "ZZTEST Residenza Al Lago, app. 3 – porta d'entrata e finestre" },
       { label: "Indirizzo", value: "Via Cantonale 14, 6648 Minusio" },
+      { label: "Vostro riferimento", value: "Arch. M. Prova" },
     ]);
     expect(recipientLines(o)).toEqual([
       "ZZTEST Immobiliare SA",
@@ -117,7 +118,24 @@ describe("layout v2: dati", () => {
       task: ZZTEST_TASK,
       offertaRiferimento: { numero: "26 - 214", data: "2026-09-02" },
     });
-    expect(documentInfoRows(c)[2]).toEqual({ label: "Offerta", value: "26 - 214 del 02.09.2026" });
+    expect(documentInfoRows(c).map((r) => r.label)).toEqual([
+      "Conferma d'ordine N°",
+      "Data",
+      "Vostro ordine",
+      "Offerta",
+      "Oggetto",
+      "Indirizzo",
+      "Vostro riferimento",
+    ]);
+    expect(documentInfoRows(c)[2]).toEqual({ label: "Vostro ordine", value: "e-mail del 24.09.2026" });
+    expect(documentInfoRows(c)[3]).toEqual({ label: "Offerta", value: "26 - 214 del 02.09.2026" });
+    const senzaRif = buildLayoutV2Input({
+      doc: zztestDoc("OFFERTA", { destinatario: { ragioneSociale: "ZZTEST SA", ordine: "ignorato" } }),
+      righe: [],
+      template: ZZTEST_TEMPLATE,
+    });
+    expect(documentInfoRows(senzaRif).map((r) => r.label)).not.toContain("Vostro riferimento");
+    expect(documentInfoRows(senzaRif).map((r) => r.label)).not.toContain("Vostro ordine");
   });
 
   it("apertura con appellativo a capo, senza frasi su prezzi e IVA", () => {
@@ -136,6 +154,7 @@ describe("layout v2: dati", () => {
     expect(signatureTexts(offerta())).toEqual({
       greeting: "Con i migliori saluti",
       company: "ZZTEST Falegnameria SA",
+      signer: "Luca Zztest, ufficio tecnico",
       acceptanceTitle: "Accettazione dell'offerta",
       acceptanceNote: "Firmando accettate l'offerta e le condizioni indicate.",
     });
@@ -168,8 +187,15 @@ describe("layout v2: dati", () => {
   it("condizioni: offerta e conferma (con date della card)", () => {
     expect(conditionsBlock(offerta())).toMatchObject({
       title: "Condizioni",
-      rows: [{ label: "Pagamento" }, { label: "Termine di fornitura" }, { label: "Note" }],
+      rows: [
+        { label: "Pagamento" },
+        { label: "Termine di fornitura" },
+        { label: "Validità", value: "30 giorni dalla data dell'offerta." },
+        { label: "Note" },
+      ],
     });
+    const senzaValidita = buildLayoutV2Input({ doc: zztestDoc("OFFERTA"), righe: [], template: ZZTEST_TEMPLATE_SENZA_CONTATTI });
+    expect(conditionsBlock(senzaValidita)!.rows.map((r) => r.label)).not.toContain("Validità");
     const c = buildLayoutV2Input({ doc: zztestDoc("CONFERMA"), righe: [], template: ZZTEST_TEMPLATE, task: ZZTEST_TASK });
     const block = conditionsBlock(c)!;
     expect(block.title).toBe("Date, pagamento e condizioni");
@@ -180,7 +206,7 @@ describe("layout v2: dati", () => {
     const vuota = buildLayoutV2Input({
       doc: zztestDoc("OFFERTA", { condizioni_pagamento: [], termine_fornitura: null, note: null }),
       righe: [],
-      template: ZZTEST_TEMPLATE,
+      template: ZZTEST_TEMPLATE_SENZA_CONTATTI,
     });
     expect(conditionsBlock(vuota)).toBeNull();
   });

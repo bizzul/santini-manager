@@ -129,6 +129,9 @@ export function documentInfoRows(
   if (numero) rows.push({ label: `${DOC_TYPE_TITLE[input.tipo]} N°`, value: numero, strong: true });
   const data = dateCH(input.data);
   if (data) rows.push({ label: "Data", value: data });
+  if (input.tipo === "CONFERMA" && clean(input.destinatario.ordine)) {
+    rows.push({ label: "Vostro ordine", value: clean(input.destinatario.ordine) });
+  }
   if (input.tipo === "CONFERMA" && input.offertaRiferimento) {
     const n = clean(input.offertaRiferimento.numero);
     const d = dateCH(input.offertaRiferimento.data);
@@ -137,6 +140,9 @@ export function documentInfoRows(
   }
   if (clean(input.oggetto)) rows.push({ label: "Oggetto", value: clean(input.oggetto) });
   if (clean(input.indirizzoCantiere)) rows.push({ label: "Indirizzo", value: clean(input.indirizzoCantiere) });
+  if (clean(input.destinatario.riferimento)) {
+    rows.push({ label: "Vostro riferimento", value: clean(input.destinatario.riferimento) });
+  }
   return rows;
 }
 
@@ -197,6 +203,9 @@ export function conditionsBlock(
   if (clean(input.termineFornitura)) {
     rows.push({ label: "Termine di fornitura", value: clean(input.termineFornitura) });
   }
+  if (input.tipo === "OFFERTA" && clean(input.testi?.validita)) {
+    rows.push({ label: "Validità", value: clean(input.testi?.validita) });
+  }
   if (clean(input.note)) rows.push({ label: "Note", value: clean(input.note) });
   if (!rows.length) return null;
   return {
@@ -223,6 +232,8 @@ export const DEFAULT_SIGNATURE_TEXTS: {
 export function signatureTexts(input: LayoutV2Input): {
   greeting: string;
   company: string;
+  /** Nome di chi firma; vuoto se lo spazio non l'ha scritto. */
+  signer: string;
   acceptanceTitle: string;
   acceptanceNote: string | null;
 } {
@@ -230,6 +241,7 @@ export function signatureTexts(input: LayoutV2Input): {
   return {
     greeting: clean(testi.saluti) || DEFAULT_SIGNATURE_TEXTS.saluti,
     company: clean(input.mittente.ragioneSociale),
+    signer: clean(testi.firmatario),
     acceptanceTitle: clean(testi.accettazione) || DEFAULT_SIGNATURE_TEXTS[input.tipo].accettazione,
     acceptanceNote: clean(testi.notaAccettazione) || DEFAULT_SIGNATURE_TEXTS[input.tipo].notaAccettazione,
   };

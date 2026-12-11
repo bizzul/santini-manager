@@ -126,6 +126,8 @@ export function buildLayoutV2Input(args: {
     destinatario: {
       ragioneSociale: str(dest.ragioneSociale) ?? "",
       aca: str(dest.aca),
+      riferimento: str(dest.riferimento),
+      ordine: tipo === "CONFERMA" ? str(dest.ordine) : null,
       via: str(dest.via),
       cap: str(dest.cap),
       citta: str(dest.citta),
@@ -150,6 +152,8 @@ export function buildLayoutV2Input(args: {
     accentColor: template.colori?.primario ?? null,
     testi: {
       saluti: template.testiDocumenti?.saluti ?? null,
+      firmatario: template.testiDocumenti?.firmatario ?? null,
+      validita: tipo === "OFFERTA" ? (template.testiDocumenti?.OFFERTA?.validita ?? null) : null,
       apertura: template.testiDocumenti?.[tipo]?.apertura ?? null,
       accettazione: template.testiDocumenti?.[tipo]?.accettazione ?? null,
       notaAccettazione: template.testiDocumenti?.[tipo]?.notaAccettazione ?? null,

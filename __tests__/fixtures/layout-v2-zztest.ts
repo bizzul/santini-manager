@@ -5,7 +5,7 @@
 import type { LayoutV2DocRow, LayoutV2RigaRow, LayoutV2TaskRow } from "@/lib/documenti/layout-v2";
 import type { DocumentTemplate } from "@/lib/documenti/template-types";
 
-export const ZZTEST_TEMPLATE: Pick<DocumentTemplate, "mittente" | "banca" | "colori"> = {
+export const ZZTEST_TEMPLATE: Pick<DocumentTemplate, "mittente" | "banca" | "colori" | "testiDocumenti"> = {
   mittente: {
     ragioneSociale: "ZZTEST Falegnameria SA",
     via: "Via delle Prove 1",
@@ -18,11 +18,16 @@ export const ZZTEST_TEMPLATE: Pick<DocumentTemplate, "mittente" | "banca" | "col
   },
   banca: { nome: "Banca ZZTEST", iban: "CH44 3199 9123 0008 8901 2" },
   colori: { primario: "#F4A100" },
+  testiDocumenti: {
+    firmatario: "Luca Zztest, ufficio tecnico",
+    OFFERTA: { validita: "30 giorni dalla data dell'offerta." },
+  },
 };
 
-/** Stesso template senza telefono e sito: quelle righe non si stampano. */
-export const ZZTEST_TEMPLATE_SENZA_CONTATTI: Pick<DocumentTemplate, "mittente" | "banca" | "colori"> = {
+/** Stesso template senza telefono, sito, firmatario e validità: quelle righe non si stampano. */
+export const ZZTEST_TEMPLATE_SENZA_CONTATTI: Pick<DocumentTemplate, "mittente" | "banca" | "colori" | "testiDocumenti"> = {
   ...ZZTEST_TEMPLATE,
+  testiDocumenti: undefined,
   mittente: {
     ragioneSociale: "ZZTEST Falegnameria SA",
     via: "Via delle Prove 1",
@@ -139,6 +144,8 @@ export const ZZTEST_RIGHE_LUNGHE: LayoutV2RigaRow[] = Array.from({ length: 22 },
 export const ZZTEST_DESTINATARIO = {
   ragioneSociale: "ZZTEST Immobiliare SA",
   aca: "Arch. Maria Prova",
+  riferimento: "Arch. M. Prova",
+  ordine: "e-mail del 24.09.2026",
   via: "Via Stazione 8",
   cap: "6600",
   citta: "Locarno",

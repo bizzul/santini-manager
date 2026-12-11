@@ -281,10 +281,11 @@ export async function renderLayoutV2Pdf(
   const sigLines = {
     greeting: wrap(s(sig.greeting), fonts.regular, 8.5, SIG_COL_W),
     company: wrap(s(sig.company), fonts.bold, 8.5, SIG_COL_W),
+    signer: sig.signer ? wrap(s(sig.signer), fonts.regular, 8.5, SIG_COL_W) : [],
     title: wrap(s(sig.acceptanceTitle), fonts.bold, 8.5, SIG_COL_W),
     note: sig.acceptanceNote ? wrap(s(sig.acceptanceNote), fonts.regular, 7.8, SIG_COL_W) : [],
   };
-  const sigLeftH = (sigLines.greeting.length + sigLines.company.length) * SIG_LH;
+  const sigLeftH = (sigLines.greeting.length + sigLines.company.length + sigLines.signer.length) * SIG_LH;
   const sigRightH =
     sigLines.title.length * SIG_LH + (sigLines.note.length ? 1.5 * MM + sigLines.note.length * NOTE_LH : 0);
   const SIGNATURES_H = 5 * MM + Math.max(sigLeftH, sigRightH) + 8 * MM + 7.5 * 1.38 + 4 * MM;
@@ -550,6 +551,10 @@ export async function renderLayoutV2Pdf(
     }
     for (const line of sigLines.company) {
       text(page, line, leftX, baselineFromTop(leftCursor, 8.5, lh), 8.5, { bold: true });
+      leftCursor += lh;
+    }
+    for (const line of sigLines.signer) {
+      text(page, line, leftX, baselineFromTop(leftCursor, 8.5, lh), 8.5);
       leftCursor += lh;
     }
     let rightCursor = cursor;

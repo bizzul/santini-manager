@@ -967,14 +967,25 @@ function TestiDocumentiFields({
           Valgono per la nuova impaginazione dei PDF. Un campo vuoto usa il testo predefinito.
         </p>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="testi-saluti">Saluti</Label>
-        <Input
-          id="testi-saluti"
-          placeholder={DEFAULT_SIGNATURE_TEXTS.saluti}
-          value={testi.saluti ?? ""}
-          onChange={(e) => onChange({ ...testi, saluti: e.target.value })}
-        />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="testi-saluti">Saluti</Label>
+          <Input
+            id="testi-saluti"
+            placeholder={DEFAULT_SIGNATURE_TEXTS.saluti}
+            value={testi.saluti ?? ""}
+            onChange={(e) => onChange({ ...testi, saluti: e.target.value })}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="testi-firmatario">Nome di chi firma</Label>
+          <Input
+            id="testi-firmatario"
+            placeholder="Es. Paola Medici, ufficio tecnico"
+            value={testi.firmatario ?? ""}
+            onChange={(e) => onChange({ ...testi, firmatario: e.target.value })}
+          />
+        </div>
       </div>
       {TESTI_TIPI.map(({ tipo, label }) => {
         const t = testi[tipo] ?? {};
@@ -992,6 +1003,17 @@ function TestiDocumentiFields({
                 onChange={(e) => setTipo(tipo, "apertura", e.target.value)}
               />
             </div>
+            {tipo === "OFFERTA" ? (
+              <div className="space-y-2">
+                <Label htmlFor="testi-offerta-validita">Validità dell&apos;offerta</Label>
+                <Input
+                  id="testi-offerta-validita"
+                  placeholder="Es. 30 giorni dalla data dell'offerta. Vuoto: non si stampa."
+                  value={t.validita ?? ""}
+                  onChange={(e) => setTipo(tipo, "validita", e.target.value)}
+                />
+              </div>
+            ) : null}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor={`testi-${id}-accettazione`}>Titolo dell&apos;accettazione</Label>
