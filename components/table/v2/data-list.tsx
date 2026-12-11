@@ -122,11 +122,34 @@ function metaOf<TData>(column: Column<TData, unknown>): ColumnMetaV2 {
   return (column.columnDef.meta ?? {}) as ColumnMetaV2;
 }
 
+/**
+ * Testo della colonna (intestazione e menù "Colonne"): prima `meta.label`,
+ * poi `header` se è un testo, l'id tecnico solo come ultima scelta.
+ */
+export function columnLabelV2(def: {
+  id?: string;
+  header?: unknown;
+  meta?: unknown;
+}): string {
+  const label = (def.meta as ColumnMetaV2 | undefined)?.label;
+  if (typeof label === "string" && label.trim()) return label;
+  if (typeof def.header === "string" && def.header.trim()) return def.header;
+  return def.id ?? "";
+}
+
 function columnLabel<TData>(column: Column<TData, unknown>): string {
-  const meta = metaOf(column);
-  if (meta.label) return meta.label;
+  return columnLabelV2({ id: column.id, header: column.columnDef.header, meta: column.columnDef.meta });
+}
+
+/**
+ * Vero se la colonna ha un'intestazione propria da rendere (es. la casella
+ * "Seleziona tutte"). TanStack dà a ogni colonna con accessore un `header`
+ * predefinito che restituisce l'id ("client", "contact"…): quello non conta.
+ */
+function hasCustomHeader<TData>(table: Table<TData>, column: Column<TData, unknown>): boolean {
   const header = column.columnDef.header;
-  return typeof header === "string" ? header : column.id;
+  if (typeof header !== "function") return false;
+  return header !== table._getDefaultColumnDef().header;
 }
 
 function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
@@ -466,9 +489,9 @@ export function DataListV2<TData>({
                       const sorted = column.getIsSorted();
                       const content = header.isPlaceholder
                         ? null
-                        : typeof column.columnDef.header === "string" || !column.columnDef.header
-                          ? columnLabel(column)
-                          : flexRender(column.columnDef.header, header.getContext());
+                        : hasCustomHeader(table, column)
+                          ? flexRender(column.columnDef.header, header.getContext())
+                          : columnLabel(column);
                       return (
                         <th
                           key={header.id}

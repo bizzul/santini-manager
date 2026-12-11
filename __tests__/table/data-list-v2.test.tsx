@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { DataListV2, selectColumnV2, useListTableV2 } from "@/components/table/v2";
+import { DataListV2, columnLabelV2, selectColumnV2, useListTableV2 } from "@/components/table/v2";
 
 type Row = { id: number; code: string; client: string; value: number };
 
@@ -8,6 +8,8 @@ const columns: ColumnDef<Row, any>[] = [
   selectColumnV2<Row>((r) => r.code),
   { id: "code", accessorKey: "code", meta: { label: "Codice", rowHeader: true } },
   { id: "client", accessorKey: "client", meta: { label: "Cliente" }, enableSorting: false },
+  { id: "value", accessorFn: (r) => r.value, header: "Valore CHF" },
+  { id: "modified", accessorFn: (r) => r.value },
 ];
 
 function Harness({ data, status }: { data: Row[]; status?: "ready" | "loading" | "error" }) {
@@ -74,5 +76,21 @@ describe("DataListV2", () => {
     rerender(<Harness data={rows} status="error" />);
     expect(screen.getByRole("alert").textContent).toContain("Non riesco a caricare i progetti");
     expect(screen.getByRole("button", { name: "Riprova" })).toBeTruthy();
+  });
+
+  it("intestazioni con l'etichetta, non con l'id della colonna", () => {
+    render(<Harness data={rows} />);
+    const headers = screen.getAllByRole("columnheader").map((th) => th.textContent?.trim());
+    expect(headers).toEqual(["", "Codice", "Cliente", "Valore CHF", "modified"]);
+    expect(screen.getByLabelText("Seleziona tutte le righe")).toBeTruthy();
+  });
+});
+
+describe("columnLabelV2", () => {
+  it("prima meta.label, poi header di testo, poi id", () => {
+    expect(columnLabelV2({ id: "client", header: "Cliente vecchio", meta: { label: "Cliente" } })).toBe("Cliente");
+    expect(columnLabelV2({ id: "client", header: "Cliente" })).toBe("Cliente");
+    expect(columnLabelV2({ id: "client", header: () => "x", meta: {} })).toBe("client");
+    expect(columnLabelV2({ id: "client", meta: { label: "  " } })).toBe("client");
   });
 });
