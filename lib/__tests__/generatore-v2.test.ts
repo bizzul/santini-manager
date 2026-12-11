@@ -7,6 +7,7 @@ import {
   creaNuovoProgetto,
   draftDaDocumento,
   tipiDocumentoV2,
+  codiciArtEditor,
   newOfferHref,
   progettoHint,
   clientSummaryLines,
@@ -198,6 +199,12 @@ describe("generatore v2: strada unica della nuova offerta (L2-6)", () => {
       "CONFERMA",
       "FATTURA",
     ]);
+  });
+
+  it("colonna «Art.»: gli stessi codici del PDF (HO-01…, TR-01 per il trasporto)", () => {
+    const righe = [{}, { isTrasporto: true }, { art: "X" }, { configurazione: { internalCode: "FIN-1" } }];
+    expect(codiciArtEditor("OFFERTA", righe)).toEqual(["HO-01", "TR-01", "HO-02", "HO-03"]);
+    expect(codiciArtEditor("LETTERA_UFFICIALE", righe)).toEqual(["", "", "X", "FIN-1"]);
   });
 
   it("link «Nuova offerta»: generatore senza progetto, cliente se c'è", () => {

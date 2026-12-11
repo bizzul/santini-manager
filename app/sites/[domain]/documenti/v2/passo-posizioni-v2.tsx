@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { V2Button, V2IconButton } from "@/components/table/v2";
 import { formatAmount } from "@/lib/ui-v2/format";
+import { codiciArtEditor } from "@/lib/documenti/generatore-v2";
 import {
   groupPosizioni,
   isDaQuotare,
@@ -100,6 +101,8 @@ export function PassoPosizioniV2({
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "righe" });
   const righe = (form.watch("righe") ?? []) as RigaArricchita[];
   const tipo = form.watch("tipoDocumento");
+  // Stessi codici che il PDF stampa (assegnati al salvataggio per posizione).
+  const codiciArt = codiciArtEditor(tipo, righe);
   const [aperta, setAperta] = useState<string | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -202,7 +205,7 @@ export function PassoPosizioniV2({
                     if (!r) return null;
                     const open = aperta === id;
                     const daQuotare = isDaQuotare(r);
-                    const art = r.art ?? r.configurazione?.internalCode ?? "";
+                    const art = codiciArt[index] ?? "";
                     const misure = misureLabel(r.configurazione);
                     return (
                       <div key={id} className="border-b border-[color:var(--v2-divider)]">
