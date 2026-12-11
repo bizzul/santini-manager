@@ -192,6 +192,10 @@ export const DestinatarioArricchitoSchema = AIDestinatarioSchema.extend({
   fornitoreId: z.number().nullable().optional(),
   isNuovo: z.boolean(),
   email: z.string().nullable().optional(),
+  /** «Vostro riferimento» (UI v2), facoltativo. */
+  riferimento: z.string().nullable().optional(),
+  /** «Vostro ordine» della conferma d'ordine (UI v2), facoltativo. */
+  ordine: z.string().nullable().optional(),
 });
 
 export const TotaliDocumentoSchema = z.object({
