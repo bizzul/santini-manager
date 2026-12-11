@@ -14,7 +14,13 @@ import { logger } from "@/lib/logger";
 import { isUiV2DocumentType } from "@/lib/documenti/document-types";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { FatturaV2Error } from "@/lib/documenti/layout-v2/fatture";
-import { hasFatturazioneColumn } from "@/lib/documenti/layout-v2/fatture.server";
+import { hasDocumentiColumn, hasFatturazioneColumn } from "@/lib/documenti/layout-v2/fatture.server";
+import { prepareDocumentoForPersist } from "@/lib/documenti/document-persist-rows";
+import {
+  PianoPagamentoError,
+  preparaPianoConferma,
+  type PianoPagamento,
+} from "@/lib/documenti/piano-pagamento";
 import { prepareFatturaV2Save, type FatturaV2SaveOptions } from "@/lib/documenti/layout-v2/fatture-save.server";
 
 const log = logger.scope("DocumentiAPI");
@@ -97,10 +103,37 @@ export async function POST(req: NextRequest) {
       taskId,
       documentoId,
       totali: _ignoredTotali,
-      ...documento
+      ...documentoRichiesta
     } = parsed.data;
+    let documento = documentoRichiesta;
 
     const serviceClient = createServiceClient();
+
+    // Conferma d'ordine con piano di pagamento (UI v2): piano valido (≤ 100 %),
+    // testo «Pagamento» composto dal piano. Il piano si registra solo se ci
+    // sono le colonne piano_pagamento e fatturazione (migration non applicate):
+    // finché mancano vale il comportamento a una rata (prima % del testo).
+    let pianoDaRegistrare: PianoPagamento | undefined;
+    if (documento.tipoDocumento === "CONFERMA" && documento.pianoPagamento != null) {
+      try {
+        const netto = prepareDocumentoForPersist(documento).totali?.totNetto ?? null;
+        const out = preparaPianoConferma(documento, netto);
+        documento = out.documento;
+        const [colPiano, colFatturazione] = await Promise.all([
+          hasDocumentiColumn(serviceClient, "piano_pagamento"),
+          hasDocumentiColumn(serviceClient, "fatturazione"),
+        ]);
+        if (out.piano && colPiano && colFatturazione) pianoDaRegistrare = out.piano;
+      } catch (error) {
+        if (error instanceof PianoPagamentoError) {
+          return NextResponse.json(
+            { error: error.message, message: error.message, errors: [error.message] },
+            { status: 422 },
+          );
+        }
+        throw error;
+      }
+    }
 
     let resolvedTaskId = taskId ?? null;
     let offerCode: string | null = null;
@@ -170,6 +203,7 @@ export async function POST(req: NextRequest) {
       ...(fattura.totaliOverride ? { totaliOverride: fattura.totaliOverride } : {}),
       ...(fattura.righeRowsOverride ? { righeRowsOverride: fattura.righeRowsOverride } : {}),
       ...(fattura.fatturazione ? { fatturazione: fattura.fatturazione } : {}),
+      ...(pianoDaRegistrare ? { pianoPagamento: pianoDaRegistrare } : {}),
     });
 
     if (siteDomain) {

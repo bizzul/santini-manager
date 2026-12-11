@@ -23,6 +23,7 @@ jest.mock("@/lib/ui-version-settings.server", () => ({ getUiV2EnabledForSite: je
 jest.mock("@/lib/documenti/layout-v2/fatture.server", () => ({
   loadDocumentiCard: jest.fn(),
   hasFatturazioneColumn: jest.fn(async () => false),
+  hasDocumentiColumn: jest.fn(async () => false),
   loadFatturaCongelata: jest.fn(async () => null),
   loadRigheDocumento: jest.fn(async () => []),
 }));
@@ -32,6 +33,7 @@ import { createClient, createServiceClient } from "@/utils/supabase/server";
 import { saveDocumento } from "@/lib/documenti/save-document";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import {
+  hasDocumentiColumn,
   hasFatturazioneColumn,
   loadDocumentiCard,
   loadRigheDocumento,
@@ -158,5 +160,57 @@ describe("POST /api/documenti: fatture di UI v2", () => {
     expect(options?.righeRowsOverride?.[ZZTEST_RIGHE.length]).toMatchObject({ descrizione: "Supplemento ZZTEST" });
     expect(options?.totaliOverride).toEqual({ totNetto: 18770, iva: 1520.37, totaleCHF: 14307.03 });
     expect(options?.fatturazione).toMatchObject({ righeConferma: ZZTEST_RIGHE.length, acconti: [{ id: "zztest-acconto" }] });
+  });
+
+  describe("conferma d'ordine con piano di pagamento", () => {
+    const piano = (percentuali: number[]) => ({
+      versione: 1,
+      rate: percentuali.map((p, i) => ({ n: i + 1, etichetta: "", percentuale: p, importo: null, momento: "conferma" })),
+      saldo: { momento: "collaudo", giorni: 30 },
+    });
+    const conferma = (p: unknown) => ({
+      ...body("CONFERMA"),
+      righe: [{ ...body("CONFERMA").righe[0], prezzoUnitario: 18450 }],
+      condizioniPagamento: ["testo scritto a mano"],
+      pianoPagamento: p,
+    });
+
+    it("piano oltre il 100 %: 422, nessun documento", async () => {
+      const res = await post(conferma(piano([60, 50])), { uiV2: true });
+      expect(res.status).toBe(422);
+      expect((await res.json()).error).toMatch(/supera il 100 %/);
+      expect(saveDocumento).not.toHaveBeenCalled();
+    });
+
+    it("colonne assenti: testo «Pagamento» dal piano, piano non registrato (una rata)", async () => {
+      const res = await post(conferma(piano([30, 40])), { uiV2: true });
+      expect(res.status).toBe(200);
+      const [, , documento, options] = jest.mocked(saveDocumento).mock.calls[0];
+      expect(documento.condizioniPagamento).toEqual([
+        "Acconto 1: 30 % alla conferma d'ordine",
+        "Acconto 2: 40 % alla conferma d'ordine",
+        "Saldo: 30 % a collaudo, 30 giorni netto",
+      ]);
+      expect(options).not.toHaveProperty("pianoPagamento");
+    });
+
+    it("colonne presenti: piano registrato nella conferma", async () => {
+      jest.mocked(hasDocumentiColumn).mockResolvedValue(true);
+      const res = await post(conferma(piano([30, 40])), { uiV2: true });
+      expect(res.status).toBe(200);
+      const [, , , options] = jest.mocked(saveDocumento).mock.calls[0];
+      expect(options?.pianoPagamento).toMatchObject({ rate: [{ n: 1, percentuale: 30 }, { n: 2, percentuale: 40 }] });
+      jest.mocked(hasDocumentiColumn).mockResolvedValue(false);
+    });
+
+    it("conferma senza piano: salvataggio invariato", async () => {
+      const { pianoPagamento: _p, ...senza } = conferma(null);
+      const res = await post(senza, { uiV2: true });
+      expect(res.status).toBe(200);
+      const [, , documento, options] = jest.mocked(saveDocumento).mock.calls[0];
+      expect(documento.condizioniPagamento).toEqual(["testo scritto a mano"]);
+      expect(options).toEqual({ sourceText: undefined, taskId: 7, status: "final", documentoId: undefined });
+      expect(hasDocumentiColumn).not.toHaveBeenCalled();
+    });
   });
 });

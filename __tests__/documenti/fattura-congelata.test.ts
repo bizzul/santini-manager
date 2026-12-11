@@ -155,6 +155,7 @@ function fakeSupabase(db: Db): SupabaseClient {
     let rows = [...(tables[table] ?? [])];
     const chain = {
       select: () => chain,
+      limit: () => chain,
       eq: (col: string, val: unknown) => {
         rows = rows.filter((r) => r[col] === undefined || r[col] === val);
         return chain;

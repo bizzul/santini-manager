@@ -11,6 +11,7 @@ import { loadCategorie } from "@/lib/documenti/layout-v2/generate.server";
 import { renderDocumentPdf } from "@/lib/documenti/render-document-pdf.server";
 import { FatturaV2Error } from "@/lib/documenti/layout-v2/fatture";
 import { prepareFatturaV2Save, type FatturaV2SaveOptions } from "@/lib/documenti/layout-v2/fatture-save.server";
+import { PianoPagamentoError, preparaPianoConferma } from "@/lib/documenti/piano-pagamento";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { isUiV2DocumentType } from "@/lib/documenti/document-types";
 import { prepareDocumentoForPersist } from "@/lib/documenti/document-persist-rows";
@@ -46,6 +47,17 @@ export async function POST(req: NextRequest) {
     const serviceClient = createServiceClient();
     const template = await getSiteDocumentTemplateForType(siteId, documento.tipoDocumento);
     const createdAt = new Date().toISOString();
+
+    // Conferma con piano di pagamento: stesse regole del salvataggio.
+    if (documento.tipoDocumento === "CONFERMA" && documento.pianoPagamento != null) {
+      try {
+        const netto = prepareDocumentoForPersist(documento).totali?.totNetto ?? null;
+        documento = preparaPianoConferma(documento, netto).documento;
+      } catch (error) {
+        if (error instanceof PianoPagamentoError) return json(422, error.message);
+        throw error;
+      }
+    }
 
     // Fatture di UI v2: stesse regole del salvataggio, fattura congelata in
     // memoria (posizioni della conferma copiate; nulla si scrive).

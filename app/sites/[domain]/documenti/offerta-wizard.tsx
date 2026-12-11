@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -49,6 +49,14 @@ import {
 } from "./v2/generatore-layout-v2";
 import { PassoClienteV2 } from "./v2/passo-cliente-v2";
 import { PassoPosizioniV2 } from "./v2/passo-posizioni-v2";
+import { PianoPagamentoV2 } from "./v2/piano-pagamento-v2";
+import { calcolaTotaliDocumento } from "@/lib/documenti/calcolo-totali";
+import {
+  parsePianoPagamento,
+  pianoDaCondizioni,
+  testoPagamento,
+  type PianoPagamento,
+} from "@/lib/documenti/piano-pagamento";
 
 /**
  * Wizard di creazione offerta in quattro passi.
@@ -204,6 +212,27 @@ export function OffertaWizard({
   });
   const showDiscount =
     getDocumentTypeConfig(tipoDocumento)?.showDiscount ?? true;
+
+  // v2, conferma d'ordine: piano di pagamento nel passo «Condizioni». Il
+  // modello dello spazio (condizioniDefault) o le condizioni già scritte
+  // propongono il piano iniziale; il testo «Pagamento» si compone dal piano.
+  const pianoV2 = uiV2Enabled && tipoDocumento === "CONFERMA" && passo === "contesto";
+  const pianoCorrente = pianoV2 ? parsePianoPagamento(form.getValues("pianoPagamento")) : null;
+  const setPiano = useCallback(
+    (piano: PianoPagamento) => {
+      form.setValue("pianoPagamento", piano);
+      form.setValue("condizioniPagamento", testoPagamento(piano));
+    },
+    [form],
+  );
+  useEffect(() => {
+    if (!pianoV2 || parsePianoPagamento(form.getValues("pianoPagamento"))) return;
+    const scritte = form.getValues("condizioniPagamento") ?? [];
+    setPiano(pianoDaCondizioni(scritte.length ? scritte : templatesByType.CONFERMA?.condizioniDefault));
+  }, [pianoV2, form, setPiano, templatesByType]);
+  const nettoConferma = pianoV2
+    ? calcolaTotaliDocumento(form.getValues("righe") ?? [], "CONFERMA").totNetto
+    : null;
 
   const vaiA = useCallback((p: Passo) => {
     setPasso(p);
@@ -551,6 +580,11 @@ export function OffertaWizard({
 
       {passo === "contesto" ? (
         <Form {...form}>
+        {pianoV2 && pianoCorrente ? (
+          <div className="mb-5">
+            <PianoPagamentoV2 piano={pianoCorrente} nettoConferma={nettoConferma} onChange={setPiano} />
+          </div>
+        ) : null}
         <ContestoStep
           domain={domain}
           siteId={siteId}

@@ -19,6 +19,7 @@ import {
   type FinaleTotals,
 } from "./fatture";
 import { DOC_TYPE_TITLE, dateCH, money, salutationFor } from "./model";
+import { descrizioneRata, quotaRata, type RataFatturata } from "@/lib/documenti/piano-pagamento";
 import type { LayoutV2Banca, LayoutV2Destinatario, LayoutV2Mittente } from "./types";
 import type { LayoutV2RigaRow } from "./build-input";
 
@@ -63,8 +64,8 @@ export type FatturaV2Input = {
   collaudo: string | null;
   righeConferma: FatturaV2Riga[];
   supplementi: FatturaV2Riga[];
-  /** Solo acconto. */
-  acconto: { percentuale: number | null; netto: number; iva: number; totale: number } | null;
+  /** Solo acconto. `rata`: rata del piano di pagamento, se la conferma ne ha uno. */
+  acconto: { percentuale: number | null; netto: number; iva: number; totale: number; rata: RataFatturata | null } | null;
   /** Acconto: fatture d'acconto precedenti; finale: tutte quelle da dedurre. */
   acconti: { numero: string | null; data: string | null; totale: number; iva: number }[];
   /** Solo finale. */
@@ -112,6 +113,8 @@ export function buildFatturaV2Input(args: {
   righeConferma: LayoutV2RigaRow[];
   /** Documenti della card (per gli acconti). */
   documentiCard: DocumentoRiepilogo[];
+  /** Fattura congelata: acconto registrato all'emissione (percentuale e rata). */
+  accontoRegistrato?: { percentuale: number | null; rata: RataFatturata | null } | null;
   task?: { luogo?: string | null; unique_code?: string | null; data_collaudo?: string | null } | null;
   template: Pick<DocumentTemplate, "mittente" | "banca" | "colori" | "testiDocumenti">;
   logoPng?: Uint8Array | null;
@@ -154,8 +157,12 @@ export function buildFatturaV2Input(args: {
   let daPagare = 0;
   if (tipo === "FATTURA_ACCONTO") {
     const netto = roundCurrency(num(doc.tot_netto) ?? 0);
+    const registrato = args.accontoRegistrato;
     acconto = {
-      percentuale: accontoPercentFromConditions(args.conferma.condizioni_pagamento),
+      percentuale: registrato
+        ? registrato.percentuale
+        : accontoPercentFromConditions(args.conferma.condizioni_pagamento),
+      rata: registrato?.rata ?? null,
       netto,
       iva: roundCurrency(num(doc.iva) ?? 0),
       totale: roundCurrency(num(doc.totale_chf) ?? 0),
@@ -234,6 +241,9 @@ export function fatturaInfoRows(input: FatturaV2Input): { label: string; value: 
     rows.push({ label: "Scadenza", value: `${dateCH(input.scadenza.data)} · ${input.scadenza.giorni} giorni netto` });
   }
   if (clean(input.conferma.numero)) rows.push({ label: "Conferma d'ordine", value: confermaRef(input) });
+  if (input.tipo === "FATTURA_ACCONTO" && input.acconto?.rata) {
+    rows.push({ label: "Rata", value: descrizioneRata(input.acconto.rata) });
+  }
   if (input.tipo === "FATTURA_FINALE" && dateCH(input.collaudo)) {
     rows.push({ label: "Collaudo", value: dateCH(input.collaudo) });
   }
@@ -256,7 +266,12 @@ export function defaultFatturaOpening(input: FatturaV2Input): string {
   const daConferma = ref ? `come da conferma d'ordine ${ref} ` : "";
   if (input.tipo === "FATTURA_ACCONTO") {
     const pct = input.acconto?.percentuale;
-    const quota = pct != null ? `del ${formatPercent(pct)} % ` : "";
+    const rata = input.acconto?.rata;
+    const quota = rata
+      ? `${rata.n} di ${rata.di} (${quotaRata(rata)}) `
+      : pct != null
+        ? `del ${formatPercent(pct)} % `
+        : "";
     // Dopo «Gentile …,» il testo comincia in minuscolo, come nell'offerta.
     return (
       `${daConferma}le inviamo la fattura d'acconto ${quota}sull'ordine riportato qui sotto. ` +
@@ -299,10 +314,11 @@ export function fatturaTotals(input: FatturaV2Input): { rows: TotaleRiga[]; fina
   if (input.tipo === "FATTURA_ACCONTO" && input.acconto) {
     const a = input.acconto;
     const pct = a.percentuale != null ? ` ${formatPercent(a.percentuale)} %` : "";
+    const label = a.rata ? `Acconto ${a.rata.n} di ${a.rata.di} · ${quotaRata(a.rata)}` : `Acconto${pct}`;
     return {
       rows: [
         { label: "Totale ordine netto", value: money(input.conferma.netto) },
-        { label: `Acconto${pct}`, value: money(a.netto) },
+        { label, value: money(a.netto) },
         { label: "IVA 8.1 % sull'acconto", value: money(a.iva) },
       ],
       final: { label: "Da pagare CHF", value: money(a.totale), strong: true },
@@ -386,9 +402,13 @@ export function situazioneRows(input: FatturaV2Input): { label: string; detail: 
     const resto = roundCurrency(
       input.conferma.totale - input.acconti.reduce((s, a) => s + a.totale, 0) - input.acconto.totale,
     );
+    const rata = input.acconto.rata;
     rows.push({
       label: "Resta da fatturare",
-      detail: "a collaudo, più eventuali supplementi",
+      detail:
+        rata && rata.n < rata.di - 1
+          ? "prossime rate e saldo, più eventuali supplementi"
+          : "a collaudo, più eventuali supplementi",
       amount: money(resto),
       strong: true,
     });

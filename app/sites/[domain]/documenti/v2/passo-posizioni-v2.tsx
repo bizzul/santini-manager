@@ -34,7 +34,7 @@ function parseNumber(raw: string): number {
  * Campo numerico che tiene il testo mentre si scrive («1.» resta «1.»), e
  * passa al modulo il numero; un campo vuoto vale null.
  */
-function NumberCell({
+export function NumberCell({
   id,
   label,
   value,

@@ -207,6 +207,31 @@ export const TotaliDocumentoSchema = z.object({
   totaleCHF: z.number(),
 });
 
+const MomentoRataEnum = z.enum(["conferma", "produzione", "posa", "collaudo", "data"]);
+
+/**
+ * Piano di pagamento della conferma d'ordine (UI v2): rate in % o CHF, il
+ * saldo è il resto. Regole in `lib/documenti/piano-pagamento.ts`.
+ */
+export const PianoPagamentoSchema = z.object({
+  versione: z.literal(1),
+  rate: z.array(
+    z.object({
+      n: z.number().int(),
+      etichetta: z.string().default(""),
+      percentuale: z.number().nullable(),
+      importo: z.number().nullable(),
+      momento: MomentoRataEnum,
+      data: z.string().nullable().optional(),
+    }),
+  ),
+  saldo: z.object({
+    momento: MomentoRataEnum,
+    data: z.string().nullable().optional(),
+    giorni: z.number().nullable().optional(),
+  }),
+});
+
 export const DocumentoArricchitoSchema = z.object({
   tipoDocumento: TipoDocumentoEnum,
   destinatario: DestinatarioArricchitoSchema,
@@ -218,6 +243,8 @@ export const DocumentoArricchitoSchema = z.object({
   corpoTesto: z.string().nullable().optional(),
   totali: TotaliDocumentoSchema.optional(),
   allegati: z.array(AllegatoSchema).optional(),
+  /** Solo conferma d'ordine in UI v2. */
+  pianoPagamento: PianoPagamentoSchema.nullable().optional(),
 });
 
 export type DocumentoArricchito = z.infer<typeof DocumentoArricchitoSchema>;

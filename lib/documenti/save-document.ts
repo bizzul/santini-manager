@@ -36,6 +36,11 @@ export async function saveDocumento(
      * Da passare solo se la colonna esiste (migration 20261211140000).
      */
     fatturazione?: unknown;
+    /**
+     * Conferma d'ordine v2: piano di pagamento (`documenti.piano_pagamento`).
+     * Da passare solo se la colonna esiste (migration 20261211150000).
+     */
+    pianoPagamento?: unknown;
   },
 ): Promise<SavedDocumentResult> {
   const { typeConfig, isCommercial, righeConTotali, totali, destinatario, righeRows } =
@@ -80,6 +85,7 @@ export async function saveDocumento(
     allegati: documento.allegati ?? [],
     status,
     ...(options?.fatturazione !== undefined ? { fatturazione: options.fatturazione } : {}),
+    ...(options?.pianoPagamento !== undefined ? { piano_pagamento: options.pianoPagamento } : {}),
   };
 
   // In aggiornamento senza taskId esplicito non si azzera il collegamento.

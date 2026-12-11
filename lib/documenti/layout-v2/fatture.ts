@@ -13,6 +13,13 @@ import {
   calcolaTotaliDocumento,
   roundCurrency,
 } from "@/lib/documenti/calcolo-totali";
+import {
+  descrizioneRata,
+  importoRata,
+  parsePianoPagamento,
+  rataFatturata,
+  type RataFatturata,
+} from "@/lib/documenti/piano-pagamento";
 
 export type FatturaV2Tipo = "FATTURA_ACCONTO" | "FATTURA_FINALE";
 
@@ -34,6 +41,10 @@ export type DocumentoRiepilogo = {
   iva?: number | string | null;
   totale_chf?: number | string | null;
   condizioni_pagamento?: string[] | null;
+  /** Conferma: piano di pagamento (colonna facoltativa, migration 20261211150000). */
+  piano_pagamento?: unknown;
+  /** Fattura v2: dati congelati (colonna facoltativa, migration 20261211140000). */
+  fatturazione?: unknown;
 };
 
 const num = (v: unknown): number => {
@@ -105,6 +116,41 @@ export function accontiEmessi(
     .sort(byCreatedAt);
 }
 
+/** Conferma a cui una fattura v2 è collegata (registrata); null se non registrata. */
+function confermaRegistrata(d: DocumentoRiepilogo): string | null {
+  const f = d.fatturazione as { conferma?: { id?: unknown } } | null | undefined;
+  return f && typeof f === "object" && typeof f.conferma?.id === "string" ? f.conferma.id : null;
+}
+
+/**
+ * Acconti emessi per questa conferma: quelli che la registrano, più quelli
+ * salvati prima della registrazione (della stessa card, come prima).
+ */
+export function accontiDellaConferma(
+  docs: DocumentoRiepilogo[],
+  confermaId: string,
+  options: { excludeId?: string | null; before?: string | null } = {},
+): DocumentoRiepilogo[] {
+  return accontiEmessi(docs, options).filter((d) => {
+    const id = confermaRegistrata(d);
+    return id == null || id === confermaId;
+  });
+}
+
+/** Rata registrata in una fattura d'acconto, se c'è. */
+function rataRegistrata(d: DocumentoRiepilogo): number | null {
+  const f = d.fatturazione as { acconto?: { rata?: { n?: unknown } | null } | null } | null | undefined;
+  const n = Number(f?.acconto?.rata?.n);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+export const MESSAGGIO_RATE_FATTURATE =
+  "Tutte le rate d'acconto del piano di pagamento della conferma d'ordine sono già fatturate. " +
+  "Resta da emettere la fattura finale (saldo).";
+
+export const MESSAGGIO_PIANO_SENZA_RATE =
+  "Il piano di pagamento della conferma d'ordine non prevede acconti: si emette solo la fattura finale.";
+
 export const MESSAGGIO_SENZA_CONFERMA =
   "Per creare la fattura serve una conferma d'ordine definitiva collegata allo stesso progetto. " +
   "Salva prima la conferma d'ordine (non in bozza) e riprova.";
@@ -133,6 +179,45 @@ export function computeAcconto(conferma: DocumentoRiepilogo): {
   return {
     percentuale,
     netto: roundCurrency((num(conferma.tot_netto) * percentuale) / 100),
+  };
+}
+
+export type AccontoCalcolato = { percentuale: number | null; netto: number; rata: RataFatturata | null };
+
+/**
+ * Acconto da fatturare sulla conferma.
+ * - Con piano di pagamento: la prima rata non ancora fatturata (netto della
+ *   conferma × %, o importo fisso). Rate tutte fatturate: errore.
+ * - Senza piano: come prima, la percentuale dal testo delle condizioni.
+ */
+export function accontoDaConferma(
+  conferma: DocumentoRiepilogo,
+  documentiCard: DocumentoRiepilogo[],
+  options: { excludeId?: string | null } = {},
+): AccontoCalcolato {
+  const piano = parsePianoPagamento(conferma.piano_pagamento);
+  if (!piano || piano.rate.length === 0) {
+    if (piano && piano.rate.length === 0) throw new FatturaV2Error(MESSAGGIO_PIANO_SENZA_RATE);
+    return { ...computeAcconto(conferma), rata: null };
+  }
+  const emessi = accontiDellaConferma(documentiCard, conferma.id, { excludeId: options.excludeId });
+  const fatturate = new Set<number>();
+  for (const a of emessi) {
+    const n = rataRegistrata(a);
+    if (n != null) fatturate.add(n);
+  }
+  // Acconti senza rata registrata: occupano le prime rate libere, in ordine.
+  for (const a of emessi) {
+    if (rataRegistrata(a) != null) continue;
+    const libera = piano.rate.find((r) => !fatturate.has(r.n));
+    if (libera) fatturate.add(libera.n);
+  }
+  const prossima = piano.rate.find((r) => !fatturate.has(r.n));
+  if (!prossima) throw new FatturaV2Error(MESSAGGIO_RATE_FATTURATE);
+  return {
+    percentuale: prossima.percentuale,
+    netto: importoRata(prossima, num(conferma.tot_netto)),
+    rata: rataFatturata(piano, prossima),
   };
 }
 
@@ -262,13 +347,17 @@ export function prepareFatturaV2ForSave<
   const conferma = requireConferma(args.documentiCard);
 
   if (args.tipo === "FATTURA_ACCONTO") {
-    const { percentuale, netto } = computeAcconto(conferma);
+    const { percentuale, netto, rata } = accontoDaConferma(conferma, args.documentiCard, {
+      excludeId: args.documentoId,
+    });
     return {
       tipo: "FATTURA_ACCONTO",
       conferma,
       righe: [
         {
-          descrizione: accontoRigaDescrizione(percentuale, conferma.numero),
+          descrizione: rata
+            ? `${descrizioneRata(rata)}, conferma d'ordine ${conferma.numero ?? ""}`.trim()
+            : accontoRigaDescrizione(percentuale ?? 0, conferma.numero),
           misure: null,
           unita: "forfait",
           quantita: 1,
@@ -286,7 +375,7 @@ export function prepareFatturaV2ForSave<
   const totals = computeFinaleTotals({
     conferma,
     supplementi: args.righe.map((r) => ({ quantita: r.quantita, prezzoUnitario: r.prezzoUnitario })),
-    acconti: accontiEmessi(args.documentiCard, { excludeId: args.documentoId }),
+    acconti: accontiDellaConferma(args.documentiCard, conferma.id, { excludeId: args.documentoId }),
   });
   return { tipo: "FATTURA_FINALE", righe: args.righe, conferma, totali: finaleStoredTotals(totals) };
 }
@@ -322,8 +411,8 @@ export type FatturazioneV2 = {
   };
   /** Le prime N posizioni della fattura (per `posizione`) sono copiate dalla conferma. */
   righeConferma: number;
-  /** Solo acconto: percentuale e importo netto calcolati all'emissione. */
-  acconto: { percentuale: number | null; netto: number } | null;
+  /** Solo acconto: percentuale (null per un importo fisso), importo netto e rata del piano. */
+  acconto: { percentuale: number | null; netto: number; rata: RataFatturata | null } | null;
   /** Acconto: fatture d'acconto precedenti; finale: acconti dedotti. */
   acconti: AccontoRegistrato[];
 };
@@ -371,7 +460,13 @@ export function parseFatturazioneV2(value: unknown): FatturazioneV2 | null {
       condizioni: Array.isArray(v.conferma.condizioni) ? v.conferma.condizioni.map(String) : [],
     },
     righeConferma: Number.isInteger(n) && n > 0 ? n : 0,
-    acconto: v.acconto ? { percentuale: numOrNull(v.acconto.percentuale), netto: num(v.acconto.netto) } : null,
+    acconto: v.acconto
+      ? {
+          percentuale: numOrNull(v.acconto.percentuale),
+          netto: num(v.acconto.netto),
+          rata: v.acconto.rata && typeof v.acconto.rata === "object" ? (v.acconto.rata as RataFatturata) : null,
+        }
+      : null,
     acconti: Array.isArray(v.acconti)
       ? v.acconti.map((a) => ({
           id: String(a.id),
@@ -487,7 +582,10 @@ export function prepareFatturaV2Congelata(args: {
   } else {
     const conferma = requireConferma(args.documentiCard);
     copie = copiaRigheConferma(args.righeConferma);
-    const acconto = args.tipo === "FATTURA_ACCONTO" ? computeAcconto(conferma) : null;
+    const acconto =
+      args.tipo === "FATTURA_ACCONTO"
+        ? accontoDaConferma(conferma, args.documentiCard, { excludeId: args.documentoId })
+        : null;
     fatturazione = {
       versione: 1,
       conferma: {
@@ -501,7 +599,9 @@ export function prepareFatturaV2Congelata(args: {
       },
       righeConferma: copie.length,
       acconto,
-      acconti: accontiEmessi(args.documentiCard, { excludeId: args.documentoId }).map(accontoRegistrato),
+      acconti: accontiDellaConferma(args.documentiCard, conferma.id, { excludeId: args.documentoId }).map(
+        accontoRegistrato,
+      ),
     };
   }
 
@@ -536,8 +636,15 @@ const numera = (righe: RigaDocumentoRow[]) => righe.map((r, i) => ({ ...r, posiz
 export function fatturaDaCongelata<R>(
   fatturazione: FatturazioneV2,
   righe: R[],
-): { conferma: DocumentoRiepilogo; righeConferma: R[]; supplementi: R[]; documentiCard: DocumentoRiepilogo[] } {
+): {
+  conferma: DocumentoRiepilogo;
+  righeConferma: R[];
+  supplementi: R[];
+  documentiCard: DocumentoRiepilogo[];
+  acconto: FatturazioneV2["acconto"];
+} {
   return {
+    acconto: fatturazione.acconto,
     conferma: confermaComeDocumento(fatturazione.conferma),
     righeConferma: righe.slice(0, fatturazione.righeConferma),
     supplementi: righe.slice(fatturazione.righeConferma),

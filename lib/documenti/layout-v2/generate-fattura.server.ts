@@ -35,7 +35,13 @@ async function datiFattura(
   const congelata = parseFatturazioneV2(doc.fatturazione);
   if (congelata) {
     const d = fatturaDaCongelata(congelata, righe);
-    return { conferma: d.conferma, righeConferma: d.righeConferma, righe: d.supplementi, documentiCard: d.documentiCard };
+    return {
+      conferma: d.conferma,
+      righeConferma: d.righeConferma,
+      righe: d.supplementi,
+      documentiCard: d.documentiCard,
+      accontoRegistrato: d.acconto ? { percentuale: d.acconto.percentuale, rata: d.acconto.rata } : null,
+    };
   }
   const documentiCard = await loadDocumentiCard(supabase, siteId, doc.task_id);
   const conferma = pickConfermaForInvoice(documentiCard);
@@ -46,7 +52,7 @@ async function datiFattura(
     .eq("documento_id", conferma.id)
     .order("posizione", { ascending: true });
   if (error) throw new Error(`Posizioni della conferma d'ordine non lette: ${error.message}`);
-  return { conferma, righeConferma: (data ?? []) as LayoutV2RigaRow[], righe, documentiCard };
+  return { conferma, righeConferma: (data ?? []) as LayoutV2RigaRow[], righe, documentiCard, accontoRegistrato: null };
 }
 
 async function loadTask(supabase: SupabaseClient, siteId: string, taskId: number | null | undefined) {
@@ -104,6 +110,7 @@ export async function generateFatturaV2DocumentBytes(args: {
     conferma: dati.conferma,
     righeConferma: dati.righeConferma,
     documentiCard: dati.documentiCard,
+    accontoRegistrato: dati.accontoRegistrato,
     task,
     template,
     logoPng: logo ? new Uint8Array(logo) : null,

@@ -8,7 +8,8 @@ scritte per chi le applicherà.
 |---|---|---|---|---|
 | 1 | `Task.data_collaudo` | `supabase/migrations/20261211130000_task_data_collaudo.sql` + `supabase/rollback/20261211130000_task_data_collaudo_rollback.sql` | migration additiva | no |
 | 2 | `documenti.fatturazione` | `supabase/migrations/20261211140000_documenti_fatturazione.sql` + `supabase/rollback/20261211140000_documenti_fatturazione_rollback.sql` | migration additiva | no |
-| 3 | `documenti_incassi` | (pacchetto L2-7) | migration nuova tabella | no |
+| 3 | `documenti.piano_pagamento` | `supabase/migrations/20261211150000_documenti_piano_pagamento.sql` + `supabase/rollback/20261211150000_documenti_piano_pagamento_rollback.sql` | migration additiva | no |
+| 4 | `documenti_incassi` | (pacchetto L2-7) | migration nuova tabella | no |
 
 Senza migration (JSON esistenti, nessuna colonna nuova):
 - `sites.document_template_config.mittente`: chiavi facoltative `telefono`, `email`, `sito`;
@@ -61,3 +62,30 @@ Correzione «le fatture non cambiano dopo l'emissione» (11.12.2026).
 - Rollback: le fatture salvate dopo l'applicazione perdono i dati congelati; il
   PDF tornerebbe a leggere la conferma e stamperebbe due volte le posizioni
   copiate. Contare prima le fatture coinvolte (query nel file).
+
+## 3. `documenti.piano_pagamento`
+
+Correzione «più acconti (piano di pagamento)» (11.12.2026). Decisione di
+Matteo: gli acconti si deducono IVA inclusa.
+
+- Colonna `jsonb`, facoltativa, senza default. Nessuna riga cambia; null per
+  tutti i documenti tranne le conferme d'ordine con un piano strutturato.
+- Contenuto: `{ versione: 1, rate: [ { n, etichetta, percentuale | importo
+  (CHF), momento: conferma | produzione | posa | collaudo | data, data } ],
+  saldo: { momento, data, giorni } }`. Il saldo è il resto; somma delle rate
+  ≤ 100 % (controllo dell'applicazione: `lib/documenti/piano-pagamento.ts`,
+  errore 422 al salvataggio).
+- La fattura d'acconto registra la sua rata in `documenti.fatturazione`
+  (`acconto.rata`: `{ n, di, etichetta, percentuale, importo, momento, data }`):
+  **va applicata insieme a (o dopo) la #2**. Il salvataggio registra il piano
+  solo se ci sono entrambe le colonne.
+- **Abilita**: più acconti per conferma (prima rata non ancora fatturata,
+  «Acconto 2 di 3 · 40 % prima della posa»); rate tutte fatturate = errore
+  chiaro, nessun documento. La finale deduce tutti gli acconti della conferma.
+- **Prima dell'applicazione**: il piano si edita nel generatore v2 e compone
+  il testo «Pagamento» della conferma, ma non si registra: vale il
+  comportamento a una rata (prima percentuale del testo), come oggi.
+- Piano iniziale: proposto da `sites.document_template_config.condizioniDefault`
+  (dove stanno oggi le condizioni di pagamento dello spazio), senza chiavi nuove.
+- Rollback: le conferme perdono il piano; le fatture già emesse non cambiano.
+  Contare prima le conferme coinvolte (query nel file).

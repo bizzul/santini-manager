@@ -9,15 +9,26 @@ export async function loadDocumentiCard(
   taskId: number | null | undefined,
 ): Promise<DocumentoRiepilogo[]> {
   if (taskId == null) return [];
+  // Colonne delle migration 20261211140000 e 20261211150000 (non applicate):
+  // si leggono solo se ci sono.
+  const [fatturazione, piano] = await Promise.all([
+    hasDocumentiColumn(supabase, "fatturazione"),
+    hasDocumentiColumn(supabase, "piano_pagamento"),
+  ]);
+  const colonne = [
+    "id, tipo_documento, numero, created_at, status, tot_netto, iva, totale_chf, condizioni_pagamento",
+    ...(fatturazione ? ["fatturazione"] : []),
+    ...(piano ? ["piano_pagamento"] : []),
+  ].join(", ");
   const { data, error } = await supabase
     .from("documenti")
-    .select("id, tipo_documento, numero, created_at, status, tot_netto, iva, totale_chf, condizioni_pagamento")
+    .select(colonne)
     .eq("site_id", siteId)
     .eq("task_id", taskId)
     .in("tipo_documento", ["CONFERMA", "FATTURA_ACCONTO"])
     .neq("status", "cancelled");
   if (error) throw new Error(`Documenti del progetto non letti: ${error.message}`);
-  return (data ?? []) as DocumentoRiepilogo[];
+  return (data ?? []) as unknown as DocumentoRiepilogo[];
 }
 
 /**
@@ -25,10 +36,21 @@ export async function loadDocumentiCard(
  * Solo una SELECT: senza la colonna PostgREST risponde 42703.
  */
 export async function hasFatturazioneColumn(supabase: SupabaseClient): Promise<boolean> {
-  const { error } = await supabase.from("documenti").select("fatturazione").limit(1);
+  return hasDocumentiColumn(supabase, "fatturazione");
+}
+
+/**
+ * Colonna facoltativa di `documenti` presente? Solo una SELECT; senza la
+ * colonna PostgREST risponde 42703. Qualsiasi errore vale «assente».
+ */
+export async function hasDocumentiColumn(
+  supabase: SupabaseClient,
+  colonna: "fatturazione" | "piano_pagamento",
+): Promise<boolean> {
+  const { error } = await supabase.from("documenti").select(colonna).limit(1);
   if (!error) return true;
-  if (error.code !== "42703" && !/fatturazione/.test(error.message ?? "")) {
-    console.warn("[fatture v2] controllo della colonna fatturazione fallito:", error.message);
+  if (error.code !== "42703" && !(error.message ?? "").includes(colonna)) {
+    console.warn(`[fatture v2] controllo della colonna ${colonna} fallito:`, error.message);
   }
   return false;
 }
