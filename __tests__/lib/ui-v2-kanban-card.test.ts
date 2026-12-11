@@ -1,5 +1,7 @@
 import {
   cardAlertV2,
+  cardDateV2,
+  cardRicontattoV2,
   cardInitialsV2,
   cardPeopleV2,
   cardValueV2,
@@ -15,16 +17,24 @@ describe("kanban card v2", () => {
     expect(cardAlertV2({ columnType: "lost", timeState: "critical", daysDelta: 40 })).toBeNull();
     expect(cardAlertV2({ columnType: "won", timeState: "late", daysDelta: 2 })).toBeNull();
   });
-  it("ritardo e scadenza vicina", () => {
-    expect(cardAlertV2({ timeState: "late", daysDelta: 2 })).toEqual({ text: "in ritardo di 2 giorni", tone: "late" });
-    expect(cardAlertV2({ timeState: "critical", daysDelta: 1 })).toEqual({ text: "in ritardo di 1 giorno", tone: "late" });
-    expect(cardAlertV2({ timeState: "atRisk", daysDelta: 0 })?.text).toBe("oggi");
-    expect(cardAlertV2({ timeState: "atRisk", daysDelta: 3 })).toEqual({ text: "tra 3 giorni", tone: "waiting" });
+  it("badge corto: ritardo «14 g», oggi ambra, in tempo nessun badge", () => {
+    expect(cardAlertV2({ timeState: "late", daysDelta: 14 })).toEqual({
+      text: "14 g",
+      tone: "late",
+      label: "In ritardo di 14 giorni",
+    });
+    expect(cardAlertV2({ timeState: "critical", daysDelta: 1 })).toEqual({
+      text: "1 g",
+      tone: "late",
+      label: "In ritardo di 1 giorno",
+    });
+    expect(cardAlertV2({ timeState: "atRisk", daysDelta: 0 })).toMatchObject({ text: "oggi", tone: "waiting" });
+    expect(cardAlertV2({ timeState: "atRisk", daysDelta: 3 })).toBeNull();
     expect(cardAlertV2({ timeState: "normal", daysDelta: 9 })).toBeNull();
   });
-  it("Kanban fatture: giorni dall'ingresso o dall'invio", () => {
+  it("Kanban fatture: giorni dall'ingresso o dall'invio, corti", () => {
     expect(cardAlertV2({ timeState: "late", daysDelta: 5, invoiceBadge: { hide: false, state: "late", days: 45 } }))
-      .toEqual({ text: "da 45 giorni", tone: "late" });
+      .toEqual({ text: "45 g", tone: "late", label: "Da 45 giorni" });
     expect(cardAlertV2({ timeState: "normal", daysDelta: 0, invoiceBadge: { hide: true, state: "neutral", days: 0 } })).toBeNull();
   });
   it("valore intero in franchi e riga di colonna", () => {
@@ -53,5 +63,27 @@ describe("kanban card v2", () => {
     expect(cardInitialsV2(null, "Mario Rossi - 3h")).toBe("MR");
     expect(cardInitialsV2("", "Élodie")).toBe("É");
     expect(cardInitialsV2(undefined, "")).toBe("?");
+  });
+
+  it("data della testata gg.mm, settimana nel tooltip", () => {
+    expect(cardDateV2(new Date(2026, 11, 18))).toEqual({ text: "18.12", title: "Settimana 51 · 18.12.2026" });
+    expect(cardDateV2(new Date(2026, 0, 1))?.title).toBe("Settimana 1 · 01.01.2026");
+    expect(cardDateV2(null)).toBeNull();
+    expect(cardDateV2("non una data")).toBeNull();
+  });
+
+  it("Trattativa: ricontatto con badge scaduto, oggi o futuro", () => {
+    const now = new Date(2026, 11, 11, 15, 30);
+    const base = { giorniDopoContatto: 14, giorniDopoInvio: 7 };
+    expect(cardRicontattoV2({ ...base, ultimoContatto: { followUpUntil: "2026-11-20" } }, now)).toEqual({
+      text: "Ricontatto 20.11",
+      alert: { text: "21 g", tone: "late", label: "Ricontatto scaduto da 21 giorni" },
+    });
+    expect(cardRicontattoV2({ ...base, ultimoContatto: { contactDate: "2026-12-04" } }, now)).toEqual({
+      text: "Ricontatto 18.12",
+      alert: { text: "tra 7 g", tone: "neutral", label: "Ricontatto tra 7 giorni" },
+    });
+    expect(cardRicontattoV2({ ...base, sentDate: "2026-12-04" }, now)?.alert).toMatchObject({ text: "oggi", tone: "waiting" });
+    expect(cardRicontattoV2({ ...base }, now)).toBeNull();
   });
 });

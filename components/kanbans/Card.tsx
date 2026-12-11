@@ -102,6 +102,7 @@ import { useUiV2 } from "@/components/site-ui-version";
 import { KanbanCardV2Body } from "./v2/kanban-card-v2";
 import {
   cardAlertV2,
+  cardDateV2,
   cardValueV2,
   showProgressBarV2,
 } from "@/lib/ui-v2/kanban-card";
@@ -933,11 +934,7 @@ function Card({
                       )
                     ) : null
                   }
-                  dateLabel={
-                    isFieldVisible("date") && cardDate
-                      ? `${DateManager.format(cardDate, "dd.MM")} · S.${DateManager.getWeekNumber(cardDate)}`
-                      : null
-                  }
+                  date={isFieldVisible("date") && cardDate ? cardDateV2(parseLocalDate(cardDate)) : null}
                   alert={cardAlertV2({
                     isDraft: Boolean(isDraft),
                     columnType,
@@ -945,9 +942,9 @@ function Card({
                     daysDelta,
                     invoiceBadge: fattureBadgeInfo,
                   })}
-                  clientName={isFieldVisible("client") ? getClientName() : null}
+                  clientName={isFieldVisible("client") && data.client && getClientName() !== "-" ? getClientName() : null}
                   onOpenClient={isFieldVisible("client") && data.client ? handleOpenClientSheet : undefined}
-                  objectName={isFieldVisible("objectName") ? data.name : null}
+                  objectName={isFieldVisible("objectName") ? data.name?.trim() || null : null}
                   location={isFieldVisible("location") ? data.luogo || null : null}
                   pieces={isFieldVisible("pieces") && pieces !== "-" ? pieces : null}
                   value={isFieldVisible("value") ? cardValueV2(data.sellPrice) : null}

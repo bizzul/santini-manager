@@ -6,7 +6,11 @@
 import { formatAmount } from "@/lib/ui-v2/format";
 
 export type CardAlertTone = "late" | "waiting" | "done" | "neutral";
-export type CardAlert = { text: string; tone: CardAlertTone } | null;
+/**
+ * Badge della card: testo corto («14 g», «oggi», «Bozza») e, quando il testo
+ * è abbreviato, la frase intera per tooltip e lettori di schermo.
+ */
+export type CardAlert = { text: string; tone: CardAlertTone; label?: string } | null;
 
 export type CardAlertInput = {
   isDraft?: boolean;
@@ -28,6 +32,11 @@ export function isClosedColumnType(columnType: string | null | undefined): boole
   return columnType === "won" || columnType === "lost";
 }
 
+/**
+ * Un solo badge, corto, perché la testata della card stia su una riga
+ * (controllo a schermo dell'11.12.2026): ritardo «14 g» rosso, scadenza oggi
+ * «oggi» ambra; in tempo nessun badge (resta la data).
+ */
 export function cardAlertV2(input: CardAlertInput): CardAlert {
   if (input.isDraft) return { text: "Bozza", tone: "neutral" };
   if (isClosedColumnType(input.columnType)) return null;
@@ -35,20 +44,88 @@ export function cardAlertV2(input: CardAlertInput): CardAlert {
     if (input.invoiceBadge.hide) return null;
     const tone: CardAlertTone =
       input.invoiceBadge.state === "late" ? "late" : input.invoiceBadge.state === "ok" ? "done" : "neutral";
-    return { text: input.invoiceBadge.days === 0 ? "da oggi" : `da ${days(input.invoiceBadge.days)}`, tone };
+    const n = input.invoiceBadge.days;
+    return n === 0
+      ? { text: "oggi", tone, label: "Da oggi" }
+      : { text: `${n} g`, tone, label: `Da ${days(n)}` };
   }
   switch (input.timeState) {
     case "critical":
-    case "late":
-      return { text: `in ritardo di ${days(input.daysDelta)}`, tone: "late" };
+    case "late": {
+      const n = Math.max(1, Math.abs(input.daysDelta));
+      return { text: `${n} g`, tone: "late", label: `In ritardo di ${days(n)}` };
+    }
     case "atRisk":
-      return {
-        text: input.daysDelta === 0 ? "oggi" : input.daysDelta === 1 ? "domani" : `tra ${days(input.daysDelta)}`,
-        tone: "waiting",
-      };
+      return input.daysDelta === 0 ? { text: "oggi", tone: "waiting", label: "Scade oggi" } : null;
     default:
       return null;
   }
+}
+
+/** Data della testata: «18.12»; la settimana va nel tooltip («Settimana 51»). */
+export function cardDateV2(
+  date: Date | string | null | undefined,
+): { text: string; title: string | null } | null {
+  if (!date) return null;
+  const d = date instanceof Date ? new Date(date) : new Date(date);
+  if (Number.isNaN(d.getTime())) return null;
+  const text = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return { text, title: `Settimana ${isoWeek(d)} · ${text}.${d.getFullYear()}` };
+}
+
+function isoWeek(date: Date): number {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
+const DAY_MS = 86400000;
+const startOfDay = (v: Date | string) => {
+  const d = v instanceof Date ? new Date(v) : new Date(v);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+
+/**
+ * Colonna Trattativa: quando ricontattare il cliente. Data scelta
+ * nell'ultimo contatto, altrimenti contatto + `giorniDopoContatto`, altrimenti
+ * invio + `giorniDopoInvio` (regole di oggi della colonna).
+ * Badge: scaduto «21 g» rosso, oggi «oggi» ambra, futuro «tra 7 g» neutro.
+ */
+export function cardRicontattoV2(
+  input: {
+    sentDate?: string | Date | null;
+    ultimoContatto?: { contactDate?: string | null; followUpUntil?: string | null } | null;
+    giorniDopoContatto: number;
+    giorniDopoInvio: number;
+  },
+  now: Date = new Date(),
+): { text: string; alert: NonNullable<CardAlert> } | null {
+  const oggi = startOfDay(now);
+  if (!oggi) return null;
+  let data: Date | null = null;
+  const c = input.ultimoContatto;
+  if (c?.followUpUntil) data = startOfDay(c.followUpUntil);
+  else if (c?.contactDate) {
+    const d = startOfDay(c.contactDate);
+    if (d) data = new Date(d.getTime() + input.giorniDopoContatto * DAY_MS);
+  } else if (input.sentDate) {
+    const d = startOfDay(input.sentDate);
+    if (d) data = new Date(d.getTime() + input.giorniDopoInvio * DAY_MS);
+  }
+  if (!data) return null;
+  const delta = Math.round((data.getTime() - oggi.getTime()) / DAY_MS);
+  const text = `Ricontatto ${String(data.getDate()).padStart(2, "0")}.${String(data.getMonth() + 1).padStart(2, "0")}`;
+  const alert: NonNullable<CardAlert> =
+    delta < 0
+      ? { text: `${-delta} g`, tone: "late", label: `Ricontatto scaduto da ${days(-delta)}` }
+      : delta === 0
+        ? { text: "oggi", tone: "waiting", label: "Ricontattare oggi" }
+        : { text: `tra ${delta} g`, tone: "neutral", label: `Ricontatto tra ${days(delta)}` };
+  return { text, alert };
 }
 
 /** "CHF 14'110": importo intero in franchi; nulla se manca o è zero. */
