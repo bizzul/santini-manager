@@ -8,6 +8,8 @@ import {
 import { CollaboratorsPageClient } from "./collaborators-page-client";
 import { checkIsAdmin, getAssistantCollaboratorProfiles } from "./actions";
 import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { CollaboratorsListV2 } from "./v2/collaborators-list-v2";
 
 export default async function Page({
   params,
@@ -34,6 +36,20 @@ export default async function Page({
   // Fetch collaborators
   const collaborators = await fetchCollaborators(siteId);
   const assistantProfiles = await getAssistantCollaboratorProfiles(siteId);
+
+  // UI v2: lista nuova solo con il flag acceso; sotto, la pagina di oggi invariata.
+  if (await getUiV2EnabledForSite(siteId)) {
+    return (
+      <CollaboratorsListV2
+        data={collaborators}
+        domain={domain}
+        siteId={siteId}
+        isAdmin={isAdmin}
+        currentUserRole={currentUserRole}
+        agentProfiles={assistantProfiles}
+      />
+    );
+  }
 
   return (
     <PageLayout>

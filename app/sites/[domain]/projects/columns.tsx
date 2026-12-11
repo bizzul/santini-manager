@@ -34,7 +34,7 @@ function extractCAP(text: string | null | undefined): number | null {
   return capMatch ? parseInt(capMatch[0], 10) : null;
 }
 
-type ProjectRow = {
+export type ProjectRow = {
   id: number;
   unique_code?: string | null;
   title?: string | null;
@@ -85,7 +85,7 @@ type ProjectRow = {
   [key: string]: any;
 };
 
-const createProjectEditHandler = (domain?: string) => {
+export const createProjectEditHandler = (domain?: string) => {
   return async (
     rowData: ProjectRow,
     field: string,
@@ -164,7 +164,7 @@ type ColumnsConfig = {
   }>;
 };
 
-function getClientLabel(c: {
+export function getClientLabel(c: {
   businessName?: string | null;
   individualFirstName?: string | null;
   individualLastName?: string | null;

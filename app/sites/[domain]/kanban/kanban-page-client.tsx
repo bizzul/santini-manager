@@ -6,6 +6,7 @@ import { KanbanDiagramView } from "@/components/diagram/kanban-diagram-view";
 import type { KanbanDiagramBoard } from "@/components/diagram/kanban-diagram-view";
 import { DiagramViewToolbar } from "@/components/diagram/diagram-view-toolbar";
 import { useDiagramFocus } from "@/components/diagram/use-diagram-focus";
+import { useUiV2 } from "@/components/site-ui-version";
 
 interface KanbanPageClientProps {
   kanName?: string;
@@ -34,10 +35,12 @@ export function KanbanPageClient({
 }: KanbanPageClientProps) {
   const { isDiagram, setView } = useDiagramFocus();
   const showDiagram = isDiagram && !kanName;
+  // UI v2: l'interruttore Tabella / Diagramma non si mostra.
+  const uiV2 = useUiV2();
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {showDiagram ? (
+      {showDiagram && !uiV2 ? (
         <div className="shrink-0 border-b px-4 py-3 md:px-6 lg:px-8">
           <DiagramViewToolbar
             domain={domain}
