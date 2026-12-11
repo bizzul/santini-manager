@@ -52,7 +52,7 @@ export type SupplierWithAction = {
 };
 
 // Handler for inline editing suppliers
-const createSupplierEditHandler = (domain?: string) => {
+export const createSupplierEditHandler = (domain?: string) => {
   return async (
     rowData: SupplierWithAction,
     field: string,
