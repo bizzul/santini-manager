@@ -234,7 +234,7 @@ describe("project history", () => {
     );
     expect(list.map((e) => `${e.lead} ${e.value}`)).toEqual([
       "Chiamata: Richiamare",
-      "Progetto aggiornato",
+      "Modifica senza dettagli ",
       "Progetto creato",
     ]);
   });

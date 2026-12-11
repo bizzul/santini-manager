@@ -1742,8 +1742,8 @@ const EditTaskKanban = ({
     });
   }, [uiV2, watchedProgressDates, selectedKanbanId, selectedColumnId, resource?.offer_send_date, kanbans, sheetData]);
   const historyEntries = useMemo(
-    () => (uiV2 ? buildProjectHistory(sheetData.actions, { kanbans }) : []),
-    [uiV2, sheetData.actions, kanbans],
+    () => (uiV2 ? buildProjectHistory(sheetData.actions, { kanbans, collaborators: availableCollaborators }) : []),
+    [uiV2, sheetData.actions, kanbans, availableCollaborators],
   );
 
   // Add null check for resource after all hooks and functions

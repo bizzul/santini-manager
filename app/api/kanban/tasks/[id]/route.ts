@@ -4,6 +4,8 @@ import { getSiteData } from "../../../../../lib/fetchers";
 import { logger } from "@/lib/logger";
 import { toDateString } from "@/lib/utils";
 import { isInviataKanbanColumn } from "@/lib/offers";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
+import { taskChanges } from "@/lib/ui-v2/project-history";
 
 const TIMETRACKING_SELECT_WITH_USER =
   "id, task_id, user_id, employee_id, totalTime, hours, minutes";
@@ -336,6 +338,7 @@ export async function PATCH(
     }
 
     const nextColumnId = updateData.kanbanColumnId ?? task.kanbanColumnId;
+    let nuovaColonna: string | null = null;
     if (nextColumnId && nextColumnId !== task.kanbanColumnId) {
       const { data: targetColumn } = await supabase
         .from("KanbanColumn")
@@ -343,6 +346,7 @@ export async function PATCH(
         .eq("id", nextColumnId)
         .single();
 
+      nuovaColonna = targetColumn?.title ?? null;
       if (isInviataKanbanColumn(targetColumn) && !task.sent_date) {
         updateData.sent_date = new Date().toISOString();
       }
@@ -429,6 +433,29 @@ export async function PATCH(
     }
 
     if (updateError) throw updateError;
+
+    // UI v2: lo storico della scheda dice cosa è cambiato. Una riga in
+    // "Action" (task_update, come oggi) con le modifiche in `data.changes`.
+    // Senza UI v2 nulla cambia. Un errore qui non ferma il salvataggio.
+    const actionSiteId = siteId ?? task.site_id;
+    if (actionSiteId && (await getUiV2EnabledForSite(actionSiteId))) {
+      try {
+        const changes = taskChanges(task, updateData, { colonna: nuovaColonna });
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (changes.length && user) {
+          await supabase.from("Action").insert({
+            type: "task_update",
+            data: { task: Number(taskId), changes },
+            user_id: user.id,
+            site_id: actionSiteId,
+          });
+        }
+      } catch (error) {
+        logger.error("Storico progetto: modifica non registrata", error);
+      }
+    }
 
     return NextResponse.json({
       stato: "UPDATED",

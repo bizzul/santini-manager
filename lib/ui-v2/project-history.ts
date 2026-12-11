@@ -3,7 +3,8 @@
  * tabella `Action`. Le colonne si mostrano con il titolo, non con
  * l'identificativo tecnico.
  */
-import { formatDateCH } from "@/lib/ui-v2/format";
+import { formatCHFv2, formatDateCH, toDayKey } from "@/lib/ui-v2/format";
+import { TASK_COMMENT_TYPE_META, TASK_COMMENT_TYPES } from "@/lib/task-typed-comments";
 
 export type HistoryAction = {
   id?: number | string;
@@ -19,10 +20,124 @@ export type HistoryContext = {
     title?: string | null;
     columns?: Array<{ identifier?: string | null; title?: string | null }> | null;
   }>;
+  /** Nome dei collaboratori per id (per «Collaboratore aggiunto: …»). */
+  collaborators?: Array<{ id: string | number; name?: string | null }>;
 };
+
+/* -------------------------------------------------------------------------- */
+/* Modifiche registrate in `Action.data.changes` (task_update, UI v2)         */
+/* -------------------------------------------------------------------------- */
+
+/** Una modifica: campo, valore prima e dopo (già pronti da descrivere). */
+export type TaskChange = { campo: string; da?: unknown; a?: unknown };
+
+const DATE_FIELDS: Record<string, string> = {
+  deliveryDate: "Data di consegna",
+  posa_data_inizio: "Data di posa",
+  produzione_data_inizio: "Inizio produzione",
+  termine_produzione: "Termine produzione",
+  data_fatturazione: "Data di fatturazione",
+};
+
+const TEXT_FIELDS: Record<string, string> = {
+  name: "Nome",
+  luogo: "Luogo",
+};
+
+const COLLABORATOR_FIELDS = [
+  "assigned_collaborator_ids",
+  "produzione_collaborator_ids",
+  "posa_collaborator_ids",
+  "service_collaborator_ids",
+] as const;
+
+const dayOrNull = (v: unknown) => (v ? toDayKey(v as string) : null);
+const numOrNull = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+const textOrNull = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const idsOf = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+
+/**
+ * Modifiche tra il progetto prima e i campi aggiornati (solo quelli presenti
+ * in `update`). `colonna` è il titolo della nuova colonna, se cambiata.
+ */
+export function taskChanges(
+  before: Record<string, unknown>,
+  update: Record<string, unknown>,
+  extra?: { colonna?: string | null },
+): TaskChange[] {
+  const out: TaskChange[] = [];
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(update, k);
+
+  if (has("kanbanColumnId") && numOrNull(update.kanbanColumnId) !== numOrNull(before.kanbanColumnId) && extra?.colonna) {
+    out.push({ campo: "colonna", a: extra.colonna });
+  }
+  if (has("kanbanId") && numOrNull(update.kanbanId) !== numOrNull(before.kanbanId) && update.kanbanId != null) {
+    out.push({ campo: "kanban", a: update.kanbanId });
+  }
+  for (const k of Object.keys(DATE_FIELDS)) {
+    if (has(k) && dayOrNull(update[k]) !== dayOrNull(before[k])) out.push({ campo: k, da: dayOrNull(before[k]), a: dayOrNull(update[k]) });
+  }
+  if (has("sellPrice") && numOrNull(update.sellPrice) !== numOrNull(before.sellPrice)) {
+    out.push({ campo: "sellPrice", da: numOrNull(before.sellPrice), a: numOrNull(update.sellPrice) });
+  }
+  if (has("numero_pezzi") && numOrNull(update.numero_pezzi) !== numOrNull(before.numero_pezzi)) {
+    out.push({ campo: "numero_pezzi", a: numOrNull(update.numero_pezzi) });
+  }
+  if (has("percent_status") && numOrNull(update.percent_status) !== numOrNull(before.percent_status)) {
+    out.push({ campo: "percent_status", a: numOrNull(update.percent_status) });
+  }
+  for (const k of Object.keys(TEXT_FIELDS)) {
+    if (has(k) && textOrNull(update[k]) !== textOrNull(before[k])) out.push({ campo: k, a: textOrNull(update[k]) });
+  }
+  if (has("clientId") && numOrNull(update.clientId) !== numOrNull(before.clientId)) {
+    out.push({ campo: "clientId", a: numOrNull(update.clientId) });
+  }
+  if (has("archived") && Boolean(update.archived) !== Boolean(before.archived)) {
+    out.push({ campo: "archived", a: Boolean(update.archived) });
+  }
+  if (COLLABORATOR_FIELDS.some(has)) {
+    const prima = new Set(COLLABORATOR_FIELDS.flatMap((k) => idsOf(before[k])));
+    const dopo = new Set(COLLABORATOR_FIELDS.flatMap((k) => idsOf(has(k) ? update[k] : before[k])));
+    for (const id of Array.from(dopo)) if (!prima.has(id)) out.push({ campo: "collaboratore_aggiunto", a: id });
+    for (const id of Array.from(prima)) if (!dopo.has(id)) out.push({ campo: "collaboratore_tolto", a: id });
+  }
+  if (has("typed_comments")) {
+    const b = (before.typed_comments ?? {}) as Record<string, unknown>;
+    const u = (update.typed_comments ?? {}) as Record<string, unknown>;
+    for (const t of TASK_COMMENT_TYPES) {
+      if (textOrNull(u[t]) !== textOrNull(b[t])) out.push({ campo: "commento", a: t });
+    }
+  }
+  return out;
+}
+
+/** Una frase per modifica: testo prima del valore e valore in evidenza. */
+export function describeTaskChange(change: TaskChange, ctx: HistoryContext): { lead: string; value: string } {
+  const { campo, a } = change;
+  if (campo === "colonna") return { lead: "Spostata in", value: String(a ?? "") };
+  if (campo === "kanban") return { lead: "Passata a", value: kanbanTitle(a, ctx) };
+  if (DATE_FIELDS[campo]) return { lead: `${DATE_FIELDS[campo]}:`, value: formatDateCH(a as string) ?? "tolta" };
+  if (campo === "sellPrice") return { lead: "Valore:", value: formatCHFv2(a as number, { fallback: "tolto" }) };
+  if (campo === "numero_pezzi") return { lead: "Pezzi:", value: a == null ? "tolti" : String(a) };
+  if (campo === "percent_status") return { lead: "Avanzamento:", value: a == null ? "tolto" : `${a} %` };
+  if (TEXT_FIELDS[campo]) return { lead: `${TEXT_FIELDS[campo]}:`, value: a == null ? "tolto" : String(a) };
+  if (campo === "clientId") return { lead: "Cliente", value: "cambiato" };
+  if (campo === "archived") return { lead: a ? "Archiviata" : "Ripristinata dall'archivio", value: "" };
+  if (campo === "collaboratore_aggiunto" || campo === "collaboratore_tolto") {
+    const nome = ctx.collaborators?.find((c) => String(c.id) === String(a))?.name?.trim();
+    return { lead: campo === "collaboratore_aggiunto" ? "Collaboratore aggiunto:" : "Collaboratore tolto:", value: nome || "collaboratore non più in elenco" };
+  }
+  if (campo === "commento") {
+    const meta = TASK_COMMENT_TYPE_META[a as keyof typeof TASK_COMMENT_TYPE_META];
+    return { lead: "Commento aggiornato:", value: meta?.label ?? String(a ?? "") };
+  }
+  return { lead: "Modifica senza dettagli", value: "" };
+}
 
 export type HistoryEntry = {
   key: string;
+  /** Chiave dell'azione da cui viene la voce (più voci per una modifica). */
+  actionKey: string;
   /** Testo prima del valore in evidenza. */
   lead: string;
   /** Valore in evidenza (colonna, Kanban, nota). */
@@ -87,9 +202,23 @@ export function describeHistoryAction(
   action: HistoryAction,
   ctx: HistoryContext,
 ): HistoryEntry | null {
+  return describeHistoryActionAll(action, ctx)[0] ?? null;
+}
+
+/**
+ * Voci di un'azione: una per modifica registrata (task_update con
+ * `changes`), altrimenti una sola. Mai «Progetto aggiornato» senza dettaglio:
+ * le modifiche vecchie, senza dettagli registrati, dicono «Modifica senza
+ * dettagli».
+ */
+export function describeHistoryActionAll(
+  action: HistoryAction,
+  ctx: HistoryContext,
+): HistoryEntry[] {
   const data = action.data ?? {};
   let lead = "";
   let value = "";
+  let frasi: Array<{ lead: string; value: string }> | null = null;
   switch (action.type) {
     case "move_task": {
       const to = columnTitle(data.toColumn, ctx);
@@ -108,16 +237,23 @@ export function describeHistoryAction(
       value = typeof data.note === "string" ? data.note.trim() : "";
       break;
     }
-    case "task_update":
-      lead = "Progetto";
-      value = "aggiornato";
+    case "task_update": {
+      const changes = Array.isArray(data.changes) ? (data.changes as TaskChange[]) : [];
+      if (changes.length) {
+        frasi = changes.map((c) => describeTaskChange(c, ctx));
+      } else if (data.action === "bulk_unarchive") {
+        lead = "Ripristinata dall'archivio";
+      } else {
+        lead = "Modifica senza dettagli";
+      }
       break;
+    }
     case "task_create":
       lead = "Progetto";
       value = "creato";
       break;
     default:
-      return null;
+      return [];
   }
   const createdAt = action.createdAt ?? "";
   const author = [action.User?.given_name, action.User?.family_name]
@@ -127,13 +263,16 @@ export function describeHistoryAction(
   const when = date
     ? [formatDateCH(date) ?? "", TIME_FORMAT.format(date)].filter(Boolean).join(" ")
     : "";
-  return {
-    key: String(action.id ?? `${action.type}-${createdAt}`),
-    lead,
-    value,
-    meta: [when, author].filter(Boolean).join(" · "),
+  const meta = [when, author].filter(Boolean).join(" · ");
+  const key = String(action.id ?? `${action.type}-${createdAt}`);
+  return (frasi ?? [{ lead, value }]).map((f, i) => ({
+    key: i === 0 ? key : `${key}-${i}`,
+    actionKey: key,
+    lead: f.lead,
+    value: f.value,
+    meta,
     createdAt,
-  };
+  }));
 }
 
 /** Storico in ordine dal più recente, solo azioni riconosciute. */
@@ -142,7 +281,6 @@ export function buildProjectHistory(
   ctx: HistoryContext,
 ): HistoryEntry[] {
   return actions
-    .map((a) => describeHistoryAction(a, ctx))
-    .filter((e): e is HistoryEntry => e !== null)
+    .flatMap((a) => describeHistoryActionAll(a, ctx))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }

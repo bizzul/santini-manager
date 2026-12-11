@@ -148,7 +148,7 @@ export function ClientSheetV2({ domain, data }: { domain: string; data: ClientSh
     const entries = buildProjectHistory(actions as any[], { kanbans: kanbans as any[] });
     const byKey = new Map((actions as any[]).map((a) => [String(a.id), a]));
     return entries.map((e) => {
-      const action = byKey.get(e.key);
+      const action = byKey.get(e.actionKey);
       const cardId = Number(action?.cardId);
       return {
         ...e,
