@@ -11,7 +11,9 @@ export type CardDisplayField =
   | "value"
   | "notes"
   | "suppliers"
-  | "activity";
+  | "activity"
+  /** Barra di avanzamento (UI v2). Predefinito acceso: come oggi. */
+  | "progressBar";
 
 export type CardDisplayMode = "normal" | "small";
 
@@ -32,6 +34,7 @@ export const DEFAULT_CARD_FIELD_CONFIG: CardFieldConfig = {
     notes: true,
     suppliers: true,
     activity: true,
+    progressBar: true,
   },
   small: {
     projectCode: true,
@@ -47,6 +50,7 @@ export const DEFAULT_CARD_FIELD_CONFIG: CardFieldConfig = {
     notes: false,
     suppliers: false,
     activity: true,
+    progressBar: true,
   },
 };
 
@@ -64,5 +68,9 @@ export const CARD_FIELD_LABELS: Record<CardDisplayField, string> = {
   notes: "Note",
   suppliers: "Fornitori",
   activity: "Cerchi/Avatar attivi",
+  progressBar: "Barra di avanzamento",
 };
+
+/** Campi della configurazione che contano solo con la UI v2. */
+export const UI_V2_ONLY_CARD_FIELDS: CardDisplayField[] = ["progressBar"];
 
