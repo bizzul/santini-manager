@@ -70,3 +70,29 @@ export function columnSummaryV2(count: number, isOffer: boolean, value: unknown)
 export function showProgressBarV2(enabled: boolean, columnType: string | null | undefined): boolean {
   return enabled && !isClosedColumnType(columnType);
 }
+
+/**
+ * Collaboratori in fondo alla card: al massimo `max` pastiglie, il resto
+ * riassunto in "+N" (con i nomi nascosti per il titolo al passaggio del mouse).
+ */
+export function cardPeopleV2<T>(
+  people: readonly T[],
+  max = 3,
+): { shown: T[]; hidden: T[]; moreLabel: string | null } {
+  const limit = Math.max(0, Math.floor(max));
+  if (people.length <= limit) return { shown: [...people], hidden: [], moreLabel: null };
+  const shown = people.slice(0, limit);
+  const hidden = people.slice(limit);
+  return { shown, hidden, moreLabel: `+${hidden.length}` };
+}
+
+/** Iniziali per la pastiglia: al massimo due lettere, "?" se mancano. */
+export function cardInitialsV2(initials: string | null | undefined, name?: string | null): string {
+  const clean = (initials ?? "").replace(/\s+/g, "").toUpperCase();
+  if (clean) return clean.slice(0, 2);
+  const parts = (name ?? "").split(/\s+/).filter((p) => /^[A-Za-zÀ-ÖØ-öø-ÿ]/.test(p));
+  if (!parts.length) return "?";
+  const first = parts[0][0];
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : "";
+  return (first + last).toUpperCase();
+}

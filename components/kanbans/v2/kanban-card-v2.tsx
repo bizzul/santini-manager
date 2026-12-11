@@ -9,7 +9,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import { MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { CardAlert } from "@/lib/ui-v2/kanban-card";
+import { cardInitialsV2, cardPeopleV2, type CardAlert } from "@/lib/ui-v2/kanban-card";
 
 const ALERT_TONE: Record<NonNullable<CardAlert>["tone"], string> = {
   late: "bg-[hsl(var(--status-late-fg)/0.16)] text-[hsl(var(--status-late-fg))]",
@@ -64,7 +64,8 @@ export function KanbanCardV2Body({
   filled?: boolean;
 }) {
   const hasMeta = Boolean(location || pieces || value || emptyValueLabel);
-  const hasFooter = Boolean(progress || (people && people.length > 0));
+  const peopleView = people && people.length > 0 ? cardPeopleV2(people, 3) : null;
+  const hasFooter = Boolean(progress || peopleView);
 
   return (
     <div
@@ -73,29 +74,34 @@ export function KanbanCardV2Body({
         filled ? "text-white [&_*]:text-white" : "text-foreground",
       )}
     >
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5 text-[length:var(--v2-fs-body)] font-bold">
+      {/* Prima riga: il codice non si restringe mai; data · settimana e avviso
+          stanno a destra e, se lo spazio non basta, vanno a capo sotto
+          (allineati a destra) invece di sovrapporsi al codice. */}
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[length:var(--v2-fs-body)] font-bold">
           {flag}
           {code}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {dateLabel ? (
-            <span className="whitespace-nowrap text-[length:var(--v2-fs-secondary)] text-muted-foreground tabular-nums">
-              {dateLabel}
-            </span>
-          ) : null}
-          {alert ? (
-            <span
-              className={cn(
-                "fdm-kanban-badge whitespace-nowrap rounded-md px-1.5 py-0.5 text-[length:var(--v2-fs-secondary)] font-semibold",
-                filled ? "bg-black/25" : ALERT_TONE[alert.tone],
-              )}
-              data-tone={alert.tone}
-            >
-              {alert.text}
-            </span>
-          ) : null}
-        </div>
+        {dateLabel || alert ? (
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-1">
+            {dateLabel ? (
+              <span className="whitespace-nowrap text-[length:var(--v2-fs-secondary)] text-muted-foreground tabular-nums">
+                {dateLabel}
+              </span>
+            ) : null}
+            {alert ? (
+              <span
+                className={cn(
+                  "fdm-kanban-badge whitespace-nowrap rounded-md px-1.5 py-0.5 text-[length:var(--v2-fs-secondary)] font-semibold",
+                  filled ? "bg-black/25" : ALERT_TONE[alert.tone],
+                )}
+                data-tone={alert.tone}
+              >
+                {alert.text}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {clientName ? (
@@ -171,23 +177,45 @@ export function KanbanCardV2Body({
           ) : (
             <span className="flex-1" />
           )}
-          {people && people.length > 0 ? (
-            <span className="flex shrink-0 -space-x-1.5">
-              {people.slice(0, 4).map((person) => (
-                <span
+          {peopleView ? (
+            <ul className="flex shrink-0 items-center gap-1" aria-label="Collaboratori">
+              {peopleView.shown.map((person) => (
+                <li
                   key={person.id}
                   title={person.name}
-                  className="flex size-6 items-center justify-center overflow-hidden rounded-full border border-background bg-muted text-[11px] font-semibold"
+                  className={cn(
+                    "flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full text-[length:var(--v2-fs-secondary)] font-semibold leading-none",
+                    filled
+                      ? "bg-black/25"
+                      : "bg-muted text-foreground ring-1 ring-[color:var(--v2-divider)]",
+                  )}
                 >
                   {person.picture ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={person.picture} alt={person.name} className="h-full w-full object-cover" />
                   ) : (
-                    person.initials || "?"
+                    <>
+                      <span aria-hidden="true">{cardInitialsV2(person.initials, person.name)}</span>
+                      <span className="sr-only">{person.name}</span>
+                    </>
                   )}
-                </span>
+                </li>
               ))}
-            </span>
+              {peopleView.moreLabel ? (
+                <li
+                  title={peopleView.hidden.map((p) => p.name).join(", ")}
+                  className={cn(
+                    "flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full px-1.5 text-[length:var(--v2-fs-secondary)] font-semibold leading-none tabular-nums",
+                    filled ? "bg-black/25" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  <span aria-hidden="true">{peopleView.moreLabel}</span>
+                  <span className="sr-only">
+                    {`e altri ${peopleView.hidden.length}: ${peopleView.hidden.map((p) => p.name).join(", ")}`}
+                  </span>
+                </li>
+              ) : null}
+            </ul>
           ) : null}
         </div>
       ) : null}

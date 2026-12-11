@@ -1,5 +1,7 @@
 import {
   cardAlertV2,
+  cardInitialsV2,
+  cardPeopleV2,
   cardValueV2,
   columnSummaryV2,
   showProgressBarV2,
@@ -36,5 +38,20 @@ describe("kanban card v2", () => {
     expect(showProgressBarV2(true, "normal")).toBe(true);
     expect(showProgressBarV2(true, "won")).toBe(false);
     expect(showProgressBarV2(false, "production")).toBe(false);
+  });
+
+  it("collaboratori: al massimo 3 pastiglie più +N", () => {
+    expect(cardPeopleV2(["a", "b"])).toEqual({ shown: ["a", "b"], hidden: [], moreLabel: null });
+    expect(cardPeopleV2(["a", "b", "c"]).moreLabel).toBeNull();
+    expect(cardPeopleV2(["a", "b", "c", "d"])).toEqual({ shown: ["a", "b", "c"], hidden: ["d"], moreLabel: "+1" });
+    expect(cardPeopleV2(["a", "b", "c", "d", "e", "f"]).moreLabel).toBe("+3");
+  });
+
+  it("iniziali: due lettere, dal nome se mancano", () => {
+    expect(cardInitialsV2("mf")).toBe("MF");
+    expect(cardInitialsV2("MDR")).toBe("MD");
+    expect(cardInitialsV2(null, "Mario Rossi - 3h")).toBe("MR");
+    expect(cardInitialsV2("", "Élodie")).toBe("É");
+    expect(cardInitialsV2(undefined, "")).toBe("?");
   });
 });
