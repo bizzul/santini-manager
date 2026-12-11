@@ -94,4 +94,115 @@ lo usa.
 
   La mia proposta è (b).
 
+## Decisioni applicate (11.12.2026) — commit `1f41cdf`
+
+La proposta (b) sulla card non è stata scelta: vale la decisione di Matteo,
+**la card nasce alla prima bozza**.
+
+### 1. Cliente scritto a mano
+
+- Nel generatore v2 l'offerta si salva solo con un cliente dell'anagrafica.
+  Con il cliente scritto a mano «Salva bozza» (testata) e «Salva e genera PDF»
+  (passo 4) restano spenti. Accanto compare «Scegli il cliente dall'anagrafica
+  o crealo.».
+- Anche la rotta rifiuta (422) una richiesta del generatore v2 con
+  un'offerta senza `clienteId`: nessuna card, nessun documento.
+- Il passo 1 ha il pulsante **«Nuovo cliente»**. Apre il form di creazione
+  che esiste già nell'anagrafica.
+  - Prima di creare cerca un cliente con lo stesso nome. Maiuscole, accenti,
+    punti e l'ordine nome/cognome non contano, quindi «ROSSI S.A.» trova
+    «Rossi SA».
+  - Se lo trova, chiede «Esiste già Rossi SA, Bellinzona: usarlo?» e offre
+    «Usa questo cliente» o «Crea comunque».
+  - Il cliente creato o scelto viene selezionato e i suoi dati precompilati.
+- Il form dell'anagrafica senza queste proprietà nuove (cioè la pagina
+  Clienti) si comporta come prima.
+- Il generatore attuale (v2 spento) resta com'è.
+
+### 2. «Salva bozza»
+
+- **Primo salvataggio, bozza o definitivo**: nascono insieme la card nel
+  Kanban Offerte e il documento collegato.
+  - Colonna: quella che contiene «ELABORAZ» (identificatore o titolo);
+    altrimenti la prima non «To do»; altrimenti la prima colonna.
+  - In bozza la card ha `is_draft = true`: la card v2 mostra «Bozza» con il
+    bordo ambra.
+  - Il documento è salvato con `status = draft`, senza numero.
+- **Salvataggi successivi**: lo stesso documento e la stessa card vengono
+  aggiornati, senza crearne di nuovi. Sulla card cambiano nome, cliente,
+  valore IVA inclusa, indirizzo dei lavori e stato di bozza.
+  - Questo vale solo finché il documento è in bozza e la card è ancora
+    «Bozza».
+  - Il passo 1 mostra «26-777-OFF · nuovo, nel Kanban Offerte» e non propone
+    più di creare il progetto.
+- **Definitivo**: il numero si assegna ora. `saveDocumento` dà il numero a
+  un documento esistente che non ce l'ha e diventa definitivo;
+  `generate-document-number.ts` non è stato toccato. La card perde «Bozza».
+- **Un definitivo non torna in bozza**: la rotta risponde 409 e il pulsante
+  sparisce.
+- **Chiudere senza salvare** non crea niente: non parte nessuna chiamata.
+- **Le fatture d'acconto e finali** non hanno «Salva bozza»: si emettono
+  quando sono pronte. La rotta rifiuta la bozza (422).
+- Le regole valgono solo per le richieste con `origine: "generatore_v2"`, e
+  la rotta controlla `ui_v2_enabled`. Le richieste di oggi non mandano
+  l'origine e restano invariate: card nella prima colonna, non in bozza, e
+  documento definitivo.
+
+### Test
+
+- `__tests__/api/documenti-offerta-v2-bozza.test.ts` fa girare la rotta
+  vera, `saveDocumento` vero e la creazione card vera su un database in
+  memoria. Copre questi casi:
+  - **tre salvataggi (bozza, bozza, definitivo) danno 1 card e 1 documento**:
+    la colonna è Elaborazione, il numero arriva solo al terzo salvataggio e
+    la card perde «Bozza»;
+  - un definitivo non torna in bozza;
+  - un cliente scritto a mano non crea niente;
+  - un Kanban senza «To do» né «Elaborazione»;
+  - UI v2 spenta;
+  - una richiesta di oggi resta invariata.
+- `offerta-wizard-bozza-v2.test.tsx` verifica che due «Salva bozza» e il
+  salvataggio definitivo usino lo stesso `documentoId`/`taskId`, che
+  «Salva bozza» sia spento con il cliente scritto a mano, e che chiudere
+  senza salvare non faccia chiamate.
+- `create-form-doppioni.test.tsx` verifica la proposta del doppione, «Crea
+  comunque», un nome nuovo, e il form dell'anagrafica invariato.
+- `lib/__tests__/offerta-v2.test.ts` copre le regole pure: blocco, colonna,
+  doppioni e aggiornamento della card.
+
+Controlli:
+
+| Controllo | Risultato |
+|---|---|
+| tsc | 0 errori |
+| lint | 0 errori, 2132 avvisi (come prima) |
+| jest | 131 suite e 834 test superati (7 test saltati) |
+
+### Da sapere
+
+- **Una card in bozza spostata a mano** nel Kanban perde «Bozza»: lo fa la
+  rotta di spostamento di oggi. Da quel momento i salvataggi del generatore
+  aggiornano il documento ma non più la card, perché il team l'ha presa in
+  carico.
+- **Kanban Offerte con una sola colonna «To do»**: la card nasce lì, perché
+  non c'è altra scelta. Spostarla aprirebbe il completamento bozza di oggi.
+- **Elenco documenti**: per una bozza, «Modifica» apre ancora il modulo di
+  verifica, non il generatore v2 dal passo 1. Il collegamento tra elenco e
+  generatore resta un punto aperto.
+
+## Prova aggiuntiva: IBAN normale e riferimento SCOR — commit `a598475`
+
+È una fattura d'acconto v2 generata dalla fixture ZZTEST con IBAN
+CH34 8080 8006 0137 9841 1 (normale, non QR-IBAN).
+
+- La polizza esce con il riferimento **RF12 2624 0**. Il riferimento è
+  valido secondo ISO 11649: il test lo controlla con un calcolo
+  indipendente dal codice.
+- Lo stesso riferimento compare in «Come pagare», nella ricevuta e nella
+  sezione pagamento.
+- Il riferimento non era vuoto né NON, quindi **nessuna correzione al
+  codice**. È stato aggiunto solo il test
+  `__tests__/documenti/fattura-acconto-iban-scor.test.ts`.
+- PDF: `docs/ui-v2/report/pdf/zztest-fattura-acconto-iban-scor.pdf`.
+
 Prossimo passo: L2-7 (migration `documenti_incassi`, solo file).
