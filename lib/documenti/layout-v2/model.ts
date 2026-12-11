@@ -16,6 +16,8 @@ import type {
 
 export const ALTRE_POSIZIONI = "Altre posizioni";
 
+export const CONDITIONS_TITLE = "Date, pagamento e condizioni";
+
 /** Tipi con impaginazione v2, comprese le fatture di UI v2. */
 export type LayoutV2AnyDocType = LayoutV2DocType | "FATTURA_ACCONTO" | "FATTURA_FINALE";
 
@@ -163,12 +165,12 @@ export function recipientLines(input: Pick<LayoutV2Input, "destinatario">): stri
   ].filter(Boolean);
 }
 
-/** Titolo: tipo in grande, poi «numero · oggetto». */
-export function titleParts(input: LayoutV2Input): { title: string; subtitle: string } {
-  return {
-    title: DOC_TYPE_TITLE[input.tipo],
-    subtitle: [clean(input.numero), clean(input.oggetto)].filter(Boolean).join(" · "),
-  };
+/**
+ * Titolo: solo tipo e numero, su una riga («Offerta 26 - 214»). L'oggetto
+ * resta nella riga «Oggetto» dei dati del documento (correzione dell'11.12.2026).
+ */
+export function documentTitle(input: { tipo: LayoutV2AnyDocType; numero?: string | null }): string {
+  return [DOC_TYPE_TITLE[input.tipo], clean(input.numero)].filter(Boolean).join(" ");
 }
 
 /** Testi predefiniti: valgono se lo spazio non ha scritto i suoi nel template. */
@@ -195,7 +197,7 @@ export function openingText(input: LayoutV2Input): { salutation: string; body: s
   };
 }
 
-/** Blocco «Condizioni» (offerta) o «Date, pagamento e condizioni» (conferma). */
+/** Blocco «Date, pagamento e condizioni» (offerta e conferma, come da specifica). */
 export function conditionsBlock(
   input: LayoutV2Input,
 ): { title: string; rows: { label: string; value: string }[] } | null {
@@ -219,7 +221,7 @@ export function conditionsBlock(
   if (clean(input.note)) rows.push({ label: "Note", value: clean(input.note) });
   if (!rows.length) return null;
   return {
-    title: input.tipo === "CONFERMA" ? "Date, pagamento e condizioni" : "Condizioni",
+    title: CONDITIONS_TITLE,
     rows,
   };
 }

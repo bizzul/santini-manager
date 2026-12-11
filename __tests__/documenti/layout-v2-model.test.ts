@@ -186,7 +186,7 @@ describe("layout v2: dati", () => {
 
   it("condizioni: offerta e conferma (con date della card)", () => {
     expect(conditionsBlock(offerta())).toMatchObject({
-      title: "Condizioni",
+      title: "Date, pagamento e condizioni",
       rows: [
         { label: "Pagamento" },
         { label: "Termine di fornitura" },

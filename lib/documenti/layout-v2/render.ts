@@ -19,7 +19,7 @@ import {
   recipientLines,
   runningHeader,
   signatureTexts,
-  titleParts,
+  documentTitle,
   type Capitolo,
 } from "./model";
 import { paginateFlow, type FlowBlock } from "./paginate";
@@ -39,6 +39,7 @@ import {
   RIGHT,
   baselineFromTop,
   createCanvas,
+  fitOneLine,
   tint,
   wrap,
   yFromTop,
@@ -74,7 +75,7 @@ const COLS = columns();
 
 type RowLayout = {
   riga: LayoutV2Riga & { pos: number };
-  artLines: string[];
+  art: { text: string; size: number } | null;
   shortLines: string[];
   longLines: string[];
   misureLines: string[];
@@ -96,7 +97,7 @@ export async function renderLayoutV2Pdf(
   input: LayoutV2Input,
 ): Promise<{ bytes: Uint8Array; filename: string; pages: number }> {
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`${titleParts(input).title} ${input.numero ?? ""}`.trim());
+  pdf.setTitle(documentTitle(input));
   pdf.setProducer("FDM");
   pdf.setCreator("FDM");
   const canvas = await createCanvas(pdf, { logoPng: input.logoPng, accentColor: input.accentColor });
@@ -104,22 +105,17 @@ export async function renderLayoutV2Pdf(
 
   // ---------- Misure dei blocchi del flusso ----------
   const capitoli = groupRigheByCapitolo(input.righe);
-  const { title, subtitle } = titleParts(input);
+  const title = documentTitle(input);
   const opening = openingText(input);
   const openingLines = wrap(s(opening.body), fonts.regular, 9, Math.min(CONTENT_W, 165 * MM));
-  const subtitleLines = wrap(s(subtitle), fonts.bold, 11, CONTENT_W - fonts.bold.widthOfTextAtSize(s(title), 17) - 4 * MM);
-  const introHeight =
-    17 * 1.2 + Math.max(0, subtitleLines.length - 1) * 11 * 1.3 + 3 * MM + 9 * 1.38 + 2 * MM + openingLines.length * 9 * 1.38 + 5 * MM;
+  const introHeight = canvas.TITLE_H + 3 * MM + 9 * 1.38 + 2 * MM + openingLines.length * 9 * 1.38 + 5 * MM;
 
   const layoutRow = (riga: LayoutV2Riga & { pos: number }): RowLayout => {
     const descW = COLS.desc.w;
     const shortLines = wrap(s(riga.descrizione || ""), fonts.bold, ROW.mainSize, descW);
-    // Codice articolo: resta nella sua colonna, a capo se è più lungo.
-    const artLines = riga.art?.trim()
-      ? wrap(s(riga.art.trim()).replace(/-/g, "- ").replace(/- $/, "-"), fonts.regular, 7, COLS.art.w).map((l) =>
-          l.replace(/- /g, "-"),
-        )
-      : [];
+    // Codice articolo: una riga sola, mai a capo; se non ci sta si tronca con «…»
+    // (corpo 7 pt come nel mockup, minimo 7 pt).
+    const art = riga.art?.trim() ? fitOneLine(s(riga.art.trim()), fonts.regular, 7, 7, COLS.art.w) : null;
     const longLines = riga.descrizioneEstesa?.trim()
       ? wrap(s(riga.descrizioneEstesa.trim()), fonts.regular, ROW.smallSize, descW)
       : [];
@@ -133,9 +129,8 @@ export async function renderLayoutV2Pdf(
     for (const lines of [longLines, misureLines, datiLines]) {
       if (lines.length) descHeight += ROW.gap + lines.length * ROW.smallLh;
     }
-    const artHeight = 0.4 * MM + artLines.length * 7 * 1.38;
-    const height = ROW.padTop + Math.max(descHeight, artHeight) + ROW.padBottom;
-    return { riga, artLines, shortLines, longLines, misureLines, datiLines, height };
+    const height = ROW.padTop + descHeight + ROW.padBottom;
+    return { riga, art, shortLines, longLines, misureLines, datiLines, height };
   };
 
   const TABLE_HEADER_H = 1.6 * MM * 2 + 7.5 * 1.38;
@@ -261,9 +256,11 @@ export async function renderLayoutV2Pdf(
     let cursor = top + ROW.padTop;
     const base = baselineFromTop(cursor, ROW.mainSize, lhMain);
     text(page, String(r.pos), COLS.pos.x, base, ROW.mainSize, { bold: true });
-    row.artLines.forEach((line, i) => {
-      text(page, line, COLS.art.x, baselineFromTop(cursor + 0.4 * MM + i * 7 * 1.38, 7, lhMain), 7, { color: MUTED });
-    });
+    if (row.art) {
+      text(page, row.art.text, COLS.art.x, baselineFromTop(cursor + 0.4 * MM, row.art.size, lhMain), row.art.size, {
+        color: MUTED,
+      });
+    }
     row.shortLines.forEach((line, i) => {
       text(page, line, COLS.desc.x, baselineFromTop(cursor + i * lhMain, ROW.mainSize, lhMain), ROW.mainSize, { bold: true });
     });
@@ -398,13 +395,8 @@ export async function renderLayoutV2Pdf(
   };
 
   const drawIntro = (page: PDFPage, top: number) => {
-    let cursor = top;
-    text(page, title, LEFT, baselineFromTop(cursor, 17, 17 * 1.2), 17, { bold: true });
-    const titleW = fonts.bold.widthOfTextAtSize(s(title), 17) + 4 * MM;
-    subtitleLines.forEach((line, i) => {
-      text(page, line, LEFT + titleW, baselineFromTop(cursor + 17 * 1.2 - 11 * 1.2 + i * 11 * 1.3, 11, 11 * 1.2), 11, { bold: true });
-    });
-    cursor += 17 * 1.2 + Math.max(0, subtitleLines.length - 1) * 11 * 1.3 + 3 * MM;
+    canvas.drawTitle(page, top, title);
+    let cursor = top + canvas.TITLE_H + 3 * MM;
     text(page, opening.salutation, LEFT, baselineFromTop(cursor, 9, 9 * 1.38), 9);
     cursor += 9 * 1.38 + 2 * MM;
     openingLines.forEach((line) => {

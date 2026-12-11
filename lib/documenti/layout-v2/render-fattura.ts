@@ -185,7 +185,7 @@ export async function renderFatturaV2Pdf(
     text(page, r.pos, cols.pos.x, base, ROW.size, { bold: true });
     if (r.art) {
       // Codice articolo: una riga sola, corpo ridotto e poi «…» se non ci sta.
-      const fit = fitOneLine(s(r.art), fonts.regular, 7, 6, cols.art.w);
+      const fit = fitOneLine(s(r.art), fonts.regular, 7, 7, cols.art.w);
       text(page, fit.text, cols.art.x, baselineFromTop(cursor + 0.4 * MM, fit.size, ROW.lh), fit.size, { color: MUTED });
     }
     row.short.forEach((line, i) => {
