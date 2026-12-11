@@ -1,12 +1,21 @@
-// Solo server: legge (sola lettura) conferma d'ordine, acconti, card e
-// cliente, poi disegna la fattura d'acconto o finale v2. Nessuna scrittura.
+// Solo server: disegna la fattura d'acconto o finale v2. Nessuna scrittura.
+// Fattura congelata (`documenti.fatturazione`): posizioni e importi solo dalla
+// fattura. Fattura salvata prima della colonna: legge conferma e acconti
+// della card come allora.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getPdfLogoBuffer } from "@/lib/pdf-report-branding";
 import type { DocumentTemplate } from "@/lib/documenti/template-types";
 import { buildQrBillDataFromDocument } from "@/lib/fatture-qr/build-from-document";
 import type { LayoutV2RigaRow } from "./build-input";
 import { buildFatturaV2Input, fatturaQrMessage } from "./fattura-model";
-import { FatturaV2Error, MESSAGGIO_SENZA_CONFERMA, pickConfermaForInvoice, type FatturaV2Tipo } from "./fatture";
+import {
+  FatturaV2Error,
+  MESSAGGIO_SENZA_CONFERMA,
+  fatturaDaCongelata,
+  parseFatturazioneV2,
+  pickConfermaForInvoice,
+  type FatturaV2Tipo,
+} from "./fatture";
 import { loadDocumentiCard } from "./fatture.server";
 import { renderFatturaV2Pdf } from "./render-fattura";
 
@@ -14,7 +23,31 @@ type FatturaDocRow = Parameters<typeof buildFatturaV2Input>[0]["doc"] & {
   tipo_documento: FatturaV2Tipo;
   task_id?: number | null;
   cliente_id?: number | null;
+  fatturazione?: unknown;
 };
+
+async function datiFattura(
+  supabase: SupabaseClient,
+  siteId: string,
+  doc: FatturaDocRow,
+  righe: LayoutV2RigaRow[],
+) {
+  const congelata = parseFatturazioneV2(doc.fatturazione);
+  if (congelata) {
+    const d = fatturaDaCongelata(congelata, righe);
+    return { conferma: d.conferma, righeConferma: d.righeConferma, righe: d.supplementi, documentiCard: d.documentiCard };
+  }
+  const documentiCard = await loadDocumentiCard(supabase, siteId, doc.task_id);
+  const conferma = pickConfermaForInvoice(documentiCard);
+  if (!conferma) throw new FatturaV2Error(MESSAGGIO_SENZA_CONFERMA);
+  const { data, error } = await supabase
+    .from("righe_documento")
+    .select("*")
+    .eq("documento_id", conferma.id)
+    .order("posizione", { ascending: true });
+  if (error) throw new Error(`Posizioni della conferma d'ordine non lette: ${error.message}`);
+  return { conferma, righeConferma: (data ?? []) as LayoutV2RigaRow[], righe, documentiCard };
+}
 
 async function loadTask(supabase: SupabaseClient, siteId: string, taskId: number | null | undefined) {
   if (taskId == null) return null;
@@ -55,32 +88,22 @@ export async function generateFatturaV2DocumentBytes(args: {
 }): Promise<{ bytes: Uint8Array; filename: string; qrBillStatus: "added" | "skipped" | null }> {
   const { supabase, siteId, doc, righe, template } = args;
 
-  const documentiCard = await loadDocumentiCard(supabase, siteId, doc.task_id);
-  const conferma = pickConfermaForInvoice(documentiCard);
-  if (!conferma) throw new FatturaV2Error(MESSAGGIO_SENZA_CONFERMA);
 
-  const [righeConfermaRes, task, logo, cliente] = await Promise.all([
-    supabase
-      .from("righe_documento")
-      .select("*")
-      .eq("documento_id", conferma.id)
-      .order("posizione", { ascending: true }),
+  const [dati, task, logo, cliente] = await Promise.all([
+    datiFattura(supabase, siteId, doc, righe),
     loadTask(supabase, siteId, doc.task_id),
     getPdfLogoBuffer(template.logoUrl).catch(() => null),
     doc.cliente_id
       ? supabase.from("Client").select("countryCode").eq("id", doc.cliente_id).eq("site_id", siteId).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
-  if (righeConfermaRes.error) {
-    throw new Error(`Posizioni della conferma d'ordine non lette: ${righeConfermaRes.error.message}`);
-  }
 
   const input = buildFatturaV2Input({
     doc,
-    righe,
-    conferma,
-    righeConferma: (righeConfermaRes.data ?? []) as LayoutV2RigaRow[],
-    documentiCard,
+    righe: dati.righe,
+    conferma: dati.conferma,
+    righeConferma: dati.righeConferma,
+    documentiCard: dati.documentiCard,
     task,
     template,
     logoPng: logo ? new Uint8Array(logo) : null,

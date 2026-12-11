@@ -7,7 +7,8 @@ scritte per chi le applicherà.
 | # | Cosa | File | Tipo | Applicato |
 |---|---|---|---|---|
 | 1 | `Task.data_collaudo` | `supabase/migrations/20261211130000_task_data_collaudo.sql` + `supabase/rollback/20261211130000_task_data_collaudo_rollback.sql` | migration additiva | no |
-| 2 | `documenti_incassi` | (pacchetto L2-7) | migration nuova tabella | no |
+| 2 | `documenti.fatturazione` | `supabase/migrations/20261211140000_documenti_fatturazione.sql` + `supabase/rollback/20261211140000_documenti_fatturazione_rollback.sql` | migration additiva | no |
+| 3 | `documenti_incassi` | (pacchetto L2-7) | migration nuova tabella | no |
 
 Senza migration (JSON esistenti, nessuna colonna nuova):
 - `sites.document_template_config.mittente`: chiavi facoltative `telefono`, `email`, `sito`;
@@ -34,3 +35,29 @@ text[], `tot_netto`, `iva`, `totale_chf`), `public.righe_documento`.
 - **Da fare dopo**: un campo per compilarla (scheda progetto v2). Oggi nessuna
   schermata la scrive.
 - Rollback: cancella le date registrate; contare prima le righe (query nel file).
+
+## 2. `documenti.fatturazione`
+
+Correzione «le fatture non cambiano dopo l'emissione» (11.12.2026).
+
+- Colonna `jsonb`, facoltativa, senza default. Nessuna riga cambia; resta null
+  per tutti i documenti che non sono fatture v2.
+- Contenuto (solo `FATTURA_ACCONTO` e `FATTURA_FINALE`), scritto al salvataggio:
+  `{ versione: 1, conferma: { id, numero, data, netto, iva, totale, condizioni },
+  righeConferma: N, acconto: { percentuale, netto } | null, acconti: [ { id, numero,
+  data, netto, iva, totale } ] }`. Le prime N posizioni della fattura in
+  `righe_documento` sono le posizioni della conferma copiate (solo testo breve:
+  niente testo lungo, immagine, configurazione, calcolo); le successive sono i
+  supplementi della finale.
+- **Abilita**: il PDF della fattura legge solo la fattura (righe e colonna);
+  modificare la conferma dopo l'emissione non cambia la fattura.
+- **Prima dell'applicazione**: il salvataggio controlla la colonna con una
+  SELECT (`hasFatturazioneColumn` in `lib/documenti/layout-v2/fatture.server.ts`)
+  e, se manca, salva come prima (acconto = una riga calcolata; finale =
+  supplementi; il PDF legge la conferma della card). Nessun errore.
+- Verificato: in `documenti` non c'è una colonna jsonb adatta (`destinatario`
+  è il destinatario, `allegati` gli allegati); in `righe_documento`
+  `configurazione` e `calcolo` descrivono il prodotto.
+- Rollback: le fatture salvate dopo l'applicazione perdono i dati congelati; il
+  PDF tornerebbe a leggere la conferma e stamperebbe due volte le posizioni
+  copiate. Contare prima le fatture coinvolte (query nel file).

@@ -20,16 +20,25 @@ jest.mock("@/lib/documenti/create-offer-task-from-document", () => ({
   OfferKanbanNotConfiguredError: class extends Error {},
 }));
 jest.mock("@/lib/ui-version-settings.server", () => ({ getUiV2EnabledForSite: jest.fn() }));
-jest.mock("@/lib/documenti/layout-v2/fatture.server", () => ({ loadDocumentiCard: jest.fn() }));
+jest.mock("@/lib/documenti/layout-v2/fatture.server", () => ({
+  loadDocumentiCard: jest.fn(),
+  hasFatturazioneColumn: jest.fn(async () => false),
+  loadFatturaCongelata: jest.fn(async () => null),
+  loadRigheDocumento: jest.fn(async () => []),
+}));
 
 import { NextRequest } from "next/server";
 import { createClient, createServiceClient } from "@/utils/supabase/server";
 import { saveDocumento } from "@/lib/documenti/save-document";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
-import { loadDocumentiCard } from "@/lib/documenti/layout-v2/fatture.server";
+import {
+  hasFatturazioneColumn,
+  loadDocumentiCard,
+  loadRigheDocumento,
+} from "@/lib/documenti/layout-v2/fatture.server";
 import { MESSAGGIO_SENZA_CONFERMA, MESSAGGIO_SENZA_PROGETTO } from "@/lib/documenti/layout-v2/fatture";
 import { POST } from "@/app/api/documenti/route";
-import { ZZTEST_ACCONTO_DOC, ZZTEST_CONFERMA_DOC } from "../fixtures/layout-v2-zztest";
+import { ZZTEST_ACCONTO_DOC, ZZTEST_CONFERMA_DOC, ZZTEST_RIGHE } from "../fixtures/layout-v2-zztest";
 
 function body(tipoDocumento: string, taskId: number | null = 7) {
   return {
@@ -120,5 +129,34 @@ describe("POST /api/documenti: fatture di UI v2", () => {
     expect(loadDocumentiCard).not.toHaveBeenCalled();
     const [, , , options] = jest.mocked(saveDocumento).mock.calls[0];
     expect(options).toEqual({ sourceText: undefined, taskId: 7, status: "final", documentoId: undefined });
+  });
+
+  it("colonna fatturazione presente, acconto: posizioni della conferma copiate e conferma registrata", async () => {
+    jest.mocked(hasFatturazioneColumn).mockResolvedValueOnce(true);
+    jest.mocked(loadRigheDocumento).mockResolvedValueOnce(ZZTEST_RIGHE as never);
+    const res = await post(body("FATTURA_ACCONTO"), { uiV2: true, docs: [ZZTEST_CONFERMA_DOC] });
+    expect(res.status).toBe(200);
+    expect(loadRigheDocumento).toHaveBeenCalledWith(expect.anything(), "zztest-conferma");
+    const [, , , options] = jest.mocked(saveDocumento).mock.calls[0];
+    expect(options?.righeRowsOverride).toHaveLength(ZZTEST_RIGHE.length);
+    expect(options?.righeRowsOverride?.[0]).toMatchObject({
+      posizione: 1,
+      descrizione: "Porta d'entrata in rovere, 1 anta",
+      descrizione_estesa: null,
+    });
+    expect(options?.totaliOverride).toEqual({ totNetto: 5535, iva: 448.34, totaleCHF: 5983.34 });
+    expect(options?.fatturazione).toMatchObject({ conferma: { id: "zztest-conferma" }, acconto: { percentuale: 30 } });
+  });
+
+  it("colonna fatturazione presente, finale: copie + supplementi, saldo registrato", async () => {
+    jest.mocked(hasFatturazioneColumn).mockResolvedValueOnce(true);
+    jest.mocked(loadRigheDocumento).mockResolvedValueOnce(ZZTEST_RIGHE as never);
+    const res = await post(body("FATTURA_FINALE"), { uiV2: true, docs: [ZZTEST_CONFERMA_DOC, ZZTEST_ACCONTO_DOC] });
+    expect(res.status).toBe(200);
+    const [, , , options] = jest.mocked(saveDocumento).mock.calls[0];
+    expect(options?.righeRowsOverride).toHaveLength(ZZTEST_RIGHE.length + 1);
+    expect(options?.righeRowsOverride?.[ZZTEST_RIGHE.length]).toMatchObject({ descrizione: "Supplemento ZZTEST" });
+    expect(options?.totaliOverride).toEqual({ totNetto: 18770, iva: 1520.37, totaleCHF: 14307.03 });
+    expect(options?.fatturazione).toMatchObject({ righeConferma: ZZTEST_RIGHE.length, acconti: [{ id: "zztest-acconto" }] });
   });
 });

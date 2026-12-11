@@ -9,8 +9,8 @@ import { DocumentoArricchitoSchema } from "@/validation/documenti/extracted-docu
 import { getSiteDocumentTemplateForType } from "@/lib/documenti/get-site-document-template";
 import { loadCategorie } from "@/lib/documenti/layout-v2/generate.server";
 import { renderDocumentPdf } from "@/lib/documenti/render-document-pdf.server";
-import { FatturaV2Error, prepareFatturaV2ForSave } from "@/lib/documenti/layout-v2/fatture";
-import { loadDocumentiCard } from "@/lib/documenti/layout-v2/fatture.server";
+import { FatturaV2Error } from "@/lib/documenti/layout-v2/fatture";
+import { prepareFatturaV2Save, type FatturaV2SaveOptions } from "@/lib/documenti/layout-v2/fatture-save.server";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { isUiV2DocumentType } from "@/lib/documenti/document-types";
 import { prepareDocumentoForPersist } from "@/lib/documenti/document-persist-rows";
@@ -47,23 +47,24 @@ export async function POST(req: NextRequest) {
     const template = await getSiteDocumentTemplateForType(siteId, documento.tipoDocumento);
     const createdAt = new Date().toISOString();
 
-    // Fatture di UI v2: stesse regole del salvataggio (conferma della card).
-    let totaliOverride: { totNetto: number; iva: number; totaleCHF: number } | undefined;
+    // Fatture di UI v2: stesse regole del salvataggio, fattura congelata in
+    // memoria (posizioni della conferma copiate; nulla si scrive).
+    let fattura: FatturaV2SaveOptions = { documento };
     if (isUiV2DocumentType(documento.tipoDocumento)) {
-      const prepared = prepareFatturaV2ForSave({
-        tipo: documento.tipoDocumento,
+      fattura = await prepareFatturaV2Save({
+        supabase: serviceClient,
+        siteId,
+        documento: { ...documento, tipoDocumento: documento.tipoDocumento },
         taskId,
-        righe: documento.righe,
-        documentiCard: await loadDocumentiCard(serviceClient, siteId, taskId),
         documentoId,
+        congela: true,
       });
-      if (prepared.tipo === "FATTURA_ACCONTO") documento = { ...documento, righe: prepared.righe };
-      else totaliOverride = prepared.totali;
+      documento = fattura.documento;
     }
 
-    const { totali, destinatario, righeRows } = prepareDocumentoForPersist(documento, {
-      totaliOverride,
-    });
+    const prepared = prepareDocumentoForPersist(documento, { totaliOverride: fattura.totaliOverride });
+    const { totali, destinatario } = prepared;
+    const righeRows = (fattura.righeRowsOverride ?? prepared.righeRows) as typeof prepared.righeRows;
     const docRow = {
       id: documentoId,
       tipo_documento: documento.tipoDocumento,
@@ -80,6 +81,7 @@ export async function POST(req: NextRequest) {
       iva: totali?.iva ?? null,
       totale_chf: totali?.totaleCHF ?? null,
       task_id: taskId,
+      fatturazione: fattura.fatturazione ?? null,
       cliente_id: documento.destinatario.clienteId,
     };
 

@@ -290,3 +290,257 @@ export function prepareFatturaV2ForSave<
   });
   return { tipo: "FATTURA_FINALE", righe: args.righe, conferma, totali: finaleStoredTotals(totals) };
 }
+
+// ---------- Fattura congelata all'emissione (colonna documenti.fatturazione) ----------
+//
+// Correzione dell'11.12.2026: al salvataggio la fattura copia le posizioni
+// della conferma (solo testo breve) in `righe_documento` e registra in
+// `documenti.fatturazione` i dati della conferma e degli acconti. Il PDF legge
+// solo la fattura: modificare la conferma dopo l'emissione non la cambia.
+// Finché la migration 20261211140000 non è applicata si salva come prima.
+
+/** Acconto come lo registra la fattura (IVA inclusa in `totale`). */
+export type AccontoRegistrato = {
+  id: string;
+  numero: string | null;
+  data: string | null;
+  netto: number;
+  iva: number;
+  totale: number;
+};
+
+export type FatturazioneV2 = {
+  versione: 1;
+  conferma: {
+    id: string;
+    numero: string | null;
+    data: string | null;
+    netto: number;
+    iva: number;
+    totale: number;
+    condizioni: string[];
+  };
+  /** Le prime N posizioni della fattura (per `posizione`) sono copiate dalla conferma. */
+  righeConferma: number;
+  /** Solo acconto: percentuale e importo netto calcolati all'emissione. */
+  acconto: { percentuale: number | null; netto: number } | null;
+  /** Acconto: fatture d'acconto precedenti; finale: acconti dedotti. */
+  acconti: AccontoRegistrato[];
+};
+
+/** Riga di `righe_documento` senza documento, spazio e posizione. */
+export type RigaDocumentoRow = {
+  art?: string | null;
+  descrizione: string;
+  descrizione_estesa?: string | null;
+  misure?: string | null;
+  unita?: string | null;
+  quantita?: number | string | null;
+  prezzo_unitario?: number | string | null;
+  sconto?: number | string | null;
+  totale_riga?: number | string | null;
+  articolo_id?: string | null;
+  articolo_source?: string | null;
+  is_trasporto?: boolean | null;
+  immagine_url?: string | null;
+  configurazione?: unknown;
+  calcolo?: unknown;
+};
+
+const numOrNull = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+/** Legge `documenti.fatturazione`; null se assente o non riconosciuta. */
+export function parseFatturazioneV2(value: unknown): FatturazioneV2 | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Partial<FatturazioneV2>;
+  if (v.versione !== 1 || !v.conferma || typeof v.conferma.id !== "string") return null;
+  const n = Number(v.righeConferma);
+  return {
+    versione: 1,
+    conferma: {
+      id: v.conferma.id,
+      numero: v.conferma.numero ?? null,
+      data: v.conferma.data ?? null,
+      netto: num(v.conferma.netto),
+      iva: num(v.conferma.iva),
+      totale: num(v.conferma.totale),
+      condizioni: Array.isArray(v.conferma.condizioni) ? v.conferma.condizioni.map(String) : [],
+    },
+    righeConferma: Number.isInteger(n) && n > 0 ? n : 0,
+    acconto: v.acconto ? { percentuale: numOrNull(v.acconto.percentuale), netto: num(v.acconto.netto) } : null,
+    acconti: Array.isArray(v.acconti)
+      ? v.acconti.map((a) => ({
+          id: String(a.id),
+          numero: a.numero ?? null,
+          data: a.data ?? null,
+          netto: num(a.netto),
+          iva: num(a.iva),
+          totale: num(a.totale),
+        }))
+      : [],
+  };
+}
+
+/**
+ * Posizioni della conferma copiate nella fattura: solo il testo breve (niente
+ * testo lungo, immagine, configurazione o calcolo); quantità, prezzi, sconto
+ * e totale restano quelli della conferma.
+ */
+export function copiaRigheConferma(righe: RigaDocumentoRow[]): RigaDocumentoRow[] {
+  return righe.map(copiaRiga);
+}
+
+function copiaRiga(r: RigaDocumentoRow): RigaDocumentoRow {
+  return {
+    art: r.art ?? null,
+    descrizione: r.descrizione ?? "",
+    descrizione_estesa: null,
+    misure: r.misure ?? null,
+    unita: r.unita ?? null,
+    quantita: numOrNull(r.quantita),
+    prezzo_unitario: numOrNull(r.prezzo_unitario),
+    sconto: numOrNull(r.sconto),
+    totale_riga: numOrNull(r.totale_riga),
+    articolo_id: r.articolo_id ?? null,
+    articolo_source: r.articolo_source ?? null,
+    is_trasporto: Boolean(r.is_trasporto),
+    immagine_url: null,
+    configurazione: null,
+    calcolo: null,
+  };
+}
+
+const accontoRegistrato = (d: DocumentoRiepilogo): AccontoRegistrato => ({
+  id: d.id,
+  numero: d.numero ?? null,
+  data: d.created_at ?? null,
+  netto: roundCurrency(num(d.tot_netto)),
+  iva: roundCurrency(num(d.iva)),
+  totale: roundCurrency(num(d.totale_chf)),
+});
+
+/** Acconti registrati nella forma dei documenti (per i calcoli esistenti). */
+export function accontiComeDocumenti(acconti: AccontoRegistrato[]): DocumentoRiepilogo[] {
+  return acconti.map((a) => ({
+    id: a.id,
+    tipo_documento: "FATTURA_ACCONTO",
+    numero: a.numero,
+    created_at: a.data,
+    status: "final",
+    tot_netto: a.netto,
+    iva: a.iva,
+    totale_chf: a.totale,
+  }));
+}
+
+/** Conferma registrata nella forma di un documento (per i calcoli esistenti). */
+export function confermaComeDocumento(c: FatturazioneV2["conferma"]): DocumentoRiepilogo {
+  return {
+    id: c.id,
+    tipo_documento: "CONFERMA",
+    numero: c.numero,
+    created_at: c.data,
+    status: "final",
+    tot_netto: c.netto,
+    iva: c.iva,
+    totale_chf: c.totale,
+    condizioni_pagamento: c.condizioni,
+  };
+}
+
+export type FatturaCongelata = {
+  /** Tutte le posizioni da salvare, in ordine: prima le copie, poi i supplementi. */
+  righeRows: (RigaDocumentoRow & { posizione: number })[];
+  totali: { totNetto: number; iva: number; totaleCHF: number };
+  fatturazione: FatturazioneV2;
+};
+
+/**
+ * Prepara la fattura congelata.
+ * - Nuova fattura: conferma definitiva della card, sue posizioni copiate,
+ *   acconti emessi finora.
+ * - Modifica di una fattura già congelata (`esistente`): conferma, copie e
+ *   acconti restano quelli registrati; cambiano solo i supplementi.
+ * `supplementi`: righe della finale già nel formato di `righe_documento`
+ * (ignorate per l'acconto).
+ */
+export function prepareFatturaV2Congelata(args: {
+  tipo: FatturaV2Tipo;
+  taskId: number | null | undefined;
+  documentiCard: DocumentoRiepilogo[];
+  documentoId?: string | null;
+  righeConferma: RigaDocumentoRow[];
+  supplementi: RigaDocumentoRow[];
+  esistente?: { fatturazione: FatturazioneV2; righe: RigaDocumentoRow[] } | null;
+}): FatturaCongelata {
+  if (args.taskId == null) throw new FatturaV2Error(MESSAGGIO_SENZA_PROGETTO);
+
+  let fatturazione: FatturazioneV2;
+  let copie: RigaDocumentoRow[];
+  if (args.esistente) {
+    fatturazione = args.esistente.fatturazione;
+    copie = args.esistente.righe.slice(0, fatturazione.righeConferma);
+  } else {
+    const conferma = requireConferma(args.documentiCard);
+    copie = copiaRigheConferma(args.righeConferma);
+    const acconto = args.tipo === "FATTURA_ACCONTO" ? computeAcconto(conferma) : null;
+    fatturazione = {
+      versione: 1,
+      conferma: {
+        id: conferma.id,
+        numero: conferma.numero ?? null,
+        data: conferma.created_at ?? null,
+        netto: roundCurrency(num(conferma.tot_netto)),
+        iva: roundCurrency(num(conferma.iva)),
+        totale: roundCurrency(num(conferma.totale_chf)),
+        condizioni: (conferma.condizioni_pagamento ?? []).map(String),
+      },
+      righeConferma: copie.length,
+      acconto,
+      acconti: accontiEmessi(args.documentiCard, { excludeId: args.documentoId }).map(accontoRegistrato),
+    };
+  }
+
+  if (args.tipo === "FATTURA_ACCONTO") {
+    const netto = fatturazione.acconto?.netto ?? 0;
+    const totali = calcolaTotaliDocumento([{ quantita: 1, prezzoUnitario: netto, sconto: null }], "FATTURA_ACCONTO");
+    return { righeRows: numera(copie), totali, fatturazione };
+  }
+
+  const totals = computeFinaleTotals({
+    conferma: confermaComeDocumento(fatturazione.conferma),
+    supplementi: args.supplementi.map((r) => ({
+      quantita: num(r.quantita),
+      prezzoUnitario: num(r.prezzo_unitario),
+      totaleRiga: numOrNull(r.totale_riga),
+    })),
+    acconti: accontiComeDocumenti(fatturazione.acconti),
+  });
+  return {
+    righeRows: numera([...copie, ...args.supplementi]),
+    totali: finaleStoredTotals(totals),
+    fatturazione,
+  };
+}
+
+const numera = (righe: RigaDocumentoRow[]) => righe.map((r, i) => ({ ...r, posizione: i + 1 }));
+
+/**
+ * Ingresso del PDF da una fattura congelata: posizioni e importi letti solo
+ * dalla fattura (`righe` ordinate per posizione).
+ */
+export function fatturaDaCongelata<R>(
+  fatturazione: FatturazioneV2,
+  righe: R[],
+): { conferma: DocumentoRiepilogo; righeConferma: R[]; supplementi: R[]; documentiCard: DocumentoRiepilogo[] } {
+  return {
+    conferma: confermaComeDocumento(fatturazione.conferma),
+    righeConferma: righe.slice(0, fatturazione.righeConferma),
+    supplementi: righe.slice(fatturazione.righeConferma),
+    documentiCard: accontiComeDocumenti(fatturazione.acconti),
+  };
+}

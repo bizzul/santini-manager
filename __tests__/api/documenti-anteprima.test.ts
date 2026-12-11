@@ -24,7 +24,11 @@ jest.mock("@/lib/documenti/layout-v2/generate.server", () => ({
   loadCategorie: jest.fn(async () => new Map([["12", "Porte"]])),
 }));
 jest.mock("@/lib/documenti/layout-v2/generate-fattura.server", () => ({ generateFatturaV2DocumentBytes: jest.fn() }));
-jest.mock("@/lib/documenti/layout-v2/fatture.server", () => ({ loadDocumentiCard: jest.fn(async () => []) }));
+jest.mock("@/lib/documenti/layout-v2/fatture.server", () => ({
+  loadDocumentiCard: jest.fn(async () => []),
+  loadFatturaCongelata: jest.fn(async () => null),
+  loadRigheDocumento: jest.fn(async () => []),
+}));
 
 import { NextRequest } from "next/server";
 import { createClient, createServiceClient } from "@/utils/supabase/server";

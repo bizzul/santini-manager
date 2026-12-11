@@ -26,6 +26,16 @@ export async function saveDocumento(
      * la fattura finale di UI v2 (righe = supplementi, totale = saldo).
      */
     totaliOverride?: { totNetto: number; iva: number; totaleCHF: number };
+    /**
+     * Righe da registrare al posto di quelle calcolate dal documento. Solo per
+     * le fatture v2 congelate (posizioni copiate dalla conferma + supplementi).
+     */
+    righeRowsOverride?: Record<string, unknown>[];
+    /**
+     * Fatture v2: dati congelati all'emissione (`documenti.fatturazione`).
+     * Da passare solo se la colonna esiste (migration 20261211140000).
+     */
+    fatturazione?: unknown;
   },
 ): Promise<SavedDocumentResult> {
   const { typeConfig, isCommercial, righeConTotali, totali, destinatario, righeRows } =
@@ -69,6 +79,7 @@ export async function saveDocumento(
     source_text: options?.sourceText ?? null,
     allegati: documento.allegati ?? [],
     status,
+    ...(options?.fatturazione !== undefined ? { fatturazione: options.fatturazione } : {}),
   };
 
   // In aggiornamento senza taskId esplicito non si azzera il collegamento.
@@ -110,7 +121,8 @@ export async function saveDocumento(
     savedRow = inserted;
   }
 
-  if (isCommercial && righeConTotali.length > 0) {
+  const righeDaRegistrare = options?.righeRowsOverride ?? righeRows;
+  if (isCommercial && (options?.righeRowsOverride ? righeDaRegistrare.length > 0 : righeConTotali.length > 0)) {
     const OPTIONAL_RIGA_COLUMNS = [
       "immagine_url",
       "descrizione_estesa",
@@ -118,7 +130,7 @@ export async function saveDocumento(
       "calcolo",
     ] as const;
 
-    const righePayload = righeRows.map((row) => ({
+    const righePayload = righeDaRegistrare.map((row) => ({
       documento_id: savedRow.id,
       site_id: siteId,
       ...row,

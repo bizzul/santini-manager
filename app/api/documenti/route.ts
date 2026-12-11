@@ -13,8 +13,9 @@ import { saveDocumento } from "@/lib/documenti/save-document";
 import { logger } from "@/lib/logger";
 import { isUiV2DocumentType } from "@/lib/documenti/document-types";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
-import { FatturaV2Error, prepareFatturaV2ForSave } from "@/lib/documenti/layout-v2/fatture";
-import { loadDocumentiCard } from "@/lib/documenti/layout-v2/fatture.server";
+import { FatturaV2Error } from "@/lib/documenti/layout-v2/fatture";
+import { hasFatturazioneColumn } from "@/lib/documenti/layout-v2/fatture.server";
+import { prepareFatturaV2Save, type FatturaV2SaveOptions } from "@/lib/documenti/layout-v2/fatture-save.server";
 
 const log = logger.scope("DocumentiAPI");
 
@@ -133,26 +134,23 @@ export async function POST(req: NextRequest) {
 
     // Fatture di UI v2: solo con ui_v2_enabled; righe e totali dalla
     // conferma d'ordine definitiva della card. Senza conferma: nessun documento.
-    let documentoDaSalvare = documento;
-    let totaliOverride: { totNetto: number; iva: number; totaleCHF: number } | undefined;
+    // Con la colonna documenti.fatturazione la fattura si congela (posizioni
+    // della conferma copiate, dati registrati); senza, si salva come prima.
+    let fattura: FatturaV2SaveOptions = { documento };
     if (isUiV2DocumentType(documento.tipoDocumento)) {
       if (!(await getUiV2EnabledForSite(siteId))) {
         const message = "Questo tipo di documento non è disponibile in questo spazio.";
         return NextResponse.json({ error: message, message, errors: [message] }, { status: 400 });
       }
       try {
-        const prepared = prepareFatturaV2ForSave({
-          tipo: documento.tipoDocumento,
+        fattura = await prepareFatturaV2Save({
+          supabase: serviceClient,
+          siteId,
+          documento: { ...documento, tipoDocumento: documento.tipoDocumento },
           taskId: resolvedTaskId,
-          righe: documento.righe,
-          documentiCard: await loadDocumentiCard(serviceClient, siteId, resolvedTaskId),
           documentoId,
+          congela: await hasFatturazioneColumn(serviceClient),
         });
-        if (prepared.tipo === "FATTURA_ACCONTO") {
-          documentoDaSalvare = { ...documento, righe: prepared.righe };
-        } else {
-          totaliOverride = prepared.totali;
-        }
       } catch (error) {
         if (error instanceof FatturaV2Error) {
           return NextResponse.json(
@@ -164,12 +162,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const saved = await saveDocumento(serviceClient, siteId, documentoDaSalvare, {
+    const saved = await saveDocumento(serviceClient, siteId, fattura.documento, {
       sourceText,
       taskId: resolvedTaskId,
       status: "final",
       documentoId,
-      ...(totaliOverride ? { totaliOverride } : {}),
+      ...(fattura.totaliOverride ? { totaliOverride: fattura.totaliOverride } : {}),
+      ...(fattura.righeRowsOverride ? { righeRowsOverride: fattura.righeRowsOverride } : {}),
+      ...(fattura.fatturazione ? { fatturazione: fattura.fatturazione } : {}),
     });
 
     if (siteDomain) {
