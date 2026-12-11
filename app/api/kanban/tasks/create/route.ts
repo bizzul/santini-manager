@@ -9,6 +9,7 @@ import {
   setSequenceCurrentValue,
 } from "../../../../../lib/code-generator";
 import { createProjectFolders } from "../../../../../lib/project-folders";
+import { logTaskCreateAction } from "../../../../../lib/kanban/task-create-action";
 import { toDateString } from "../../../../../lib/utils";
 import {
   isInviataKanbanColumn,
@@ -526,30 +527,12 @@ export async function POST(req: NextRequest) {
           );
         }
 
-        // Create a new Action record to track the user action
-        const actionData: any = {
-          type: "task_create",
-          data: {
-            task: taskCreate.id,
-          },
-          user_id: user.id,
-          task_id: taskCreate.id,
-        };
-
-        // Add site_id if available
-        if (siteId) {
-          actionData.site_id = siteId;
-        }
-
-        const { data: newAction, error: actionError } = await supabase
-          .from("Action")
-          .insert(actionData)
-          .select()
-          .single();
-
-        if (actionError) {
-          console.error("Error creating action:", actionError);
-        }
+        // Registro azioni: non fa mai fallire la creazione della card.
+        await logTaskCreateAction(supabase, {
+          taskId: taskCreate.id,
+          userId: user.id,
+          siteId,
+        });
 
         return NextResponse.json({ data: taskCreate, status: 200 });
       } else {
