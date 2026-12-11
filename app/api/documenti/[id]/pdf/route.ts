@@ -14,6 +14,10 @@ import { mapAiProviderError } from "@/lib/ai/map-ai-errors";
 import { isFattureQrEnabledForSite } from "@/lib/fatture-qr/settings.server";
 import { buildQrBillDataFromDocument } from "@/lib/fatture-qr/build-from-document";
 import { appendQrBillPage } from "@/lib/fatture-qr/draw-qr-bill";
+import { chooseDocumentRenderer } from "@/lib/documenti/layout-v2/choose-renderer";
+import { isLayoutV2DocType } from "@/lib/documenti/layout-v2/build-input";
+import { generateLayoutV2DocumentBytes } from "@/lib/documenti/layout-v2/generate.server";
+import { getDocumentiLayoutV2EnabledForSite } from "@/lib/documenti-layout-settings.server";
 
 export async function GET(
   req: NextRequest,
@@ -126,20 +130,39 @@ export async function GET(
       allegati: doc.allegati ?? [],
     };
 
-    const { bytes: documentBytes, filename } = hasPdfmeOverlay(template)
-      ? await generatePdfmeDocumentBytes({
-          documento,
-          template,
-          numero: doc.numero,
-          createdAt: doc.created_at,
-        })
-      : await generateDocumentPdfBytes({
-          documento,
-          righe: righe ?? undefined,
-          template,
-          numero: doc.numero,
-          createdAt: doc.created_at,
-        });
+    // Impaginazione v2 solo con il flag documenti_layout_v2_enabled e per i
+    // tipi che la prevedono; altrimenti la scelta di oggi, invariata.
+    const renderer = chooseDocumentRenderer({
+      layoutV2Enabled: isLayoutV2DocType(doc.tipo_documento)
+        ? await getDocumentiLayoutV2EnabledForSite(siteId)
+        : false,
+      tipoDocumento: doc.tipo_documento,
+      hasPdfmeOverlay: hasPdfmeOverlay(template),
+    });
+
+    const { bytes: documentBytes, filename } =
+      renderer === "v2" && isLayoutV2DocType(doc.tipo_documento)
+        ? await generateLayoutV2DocumentBytes({
+            supabase: serviceClient,
+            siteId,
+            doc: { ...doc, tipo_documento: doc.tipo_documento },
+            righe: righe ?? [],
+            template,
+          })
+        : renderer === "pdfme"
+          ? await generatePdfmeDocumentBytes({
+              documento,
+              template,
+              numero: doc.numero,
+              createdAt: doc.created_at,
+            })
+          : await generateDocumentPdfBytes({
+              documento,
+              righe: righe ?? undefined,
+              template,
+              numero: doc.numero,
+              createdAt: doc.created_at,
+            });
 
     // QR-fattura: solo tipo FATTURA, solo se lo spazio ha il flag attivo.
     // Qualsiasi problema lascia uscire la fattura senza sezione pagamento.
