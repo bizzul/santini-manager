@@ -77,8 +77,8 @@ export default async function VenditaDashboardPage({
     return (
       <DashboardPageV2
         tabs={<DashboardTabs />}
-        title={verticalProfile.pageCopy.salesTitle}
-        subtitle={verticalProfile.pageCopy.salesSubtitle}
+        title={`Dashboard · ${verticalProfile.dashboardTabs.vendita}`}
+        subtitle="Stato delle offerte, andamento e ricontatti da fare."
       >
         <StatTilesV2 tiles={venditaTilesV2(dashboardData, domain)} />
         <DashboardGridV2>

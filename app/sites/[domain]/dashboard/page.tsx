@@ -115,8 +115,8 @@ export default async function SiteDashboardPage({
       <>
         <DashboardPageV2
           tabs={<DashboardTabs initialVerticalProfile={verticalProfile} />}
-          title={verticalProfile.pageCopy.dashboardOverviewTitle}
-          subtitle={verticalProfile.pageCopy.dashboardOverviewSubtitle}
+          title={`Dashboard · ${verticalProfile.dashboardTabs.overview}`}
+          subtitle="Cosa richiede attenzione oggi e a che punto sono offerte, lavori e fatture."
         >
           <StatTilesV2
             title="Da sistemare"

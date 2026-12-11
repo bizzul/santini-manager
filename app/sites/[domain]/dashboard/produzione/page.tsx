@@ -73,8 +73,8 @@ export default async function ProduzioneDashboardPage({
     return (
       <DashboardPageV2
         tabs={<DashboardTabs />}
-        title={verticalProfile.pageCopy.productionTitle}
-        subtitle={verticalProfile.pageCopy.productionSubtitle}
+        title={`Dashboard · ${verticalProfile.dashboardTabs.produzione}`}
+        subtitle="Carico dei reparti, termini e commesse nei calendari."
       >
         {dashboardData.hasProduzionCategory && dashboardData.kanbanStatus.length > 0 && (
           <StatTilesV2 tiles={produzioneTilesV2(dashboardData, domain)} />
