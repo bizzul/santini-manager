@@ -37,7 +37,7 @@ export async function getProjectSheetData(domain: string, taskId: number) {
       .limit(300),
     supabase
       .from("documenti")
-      .select("id, tipo_documento, numero, created_at")
+      .select("id, tipo_documento, numero, status, created_at")
       .eq("site_id", siteId)
       .eq("task_id", taskId)
       .order("created_at", { ascending: true }),
@@ -54,6 +54,8 @@ export async function getProjectSheetData(domain: string, taskId: number) {
       id: string;
       tipo_documento: string | null;
       numero: string | null;
+      /** draft, final, cancelled: la Conferma d'ordine è "fatta" solo con final. */
+      status: string | null;
       created_at: string | null;
     }>,
     errors: [byTaskId.error, byDataTask.error, documents.error]

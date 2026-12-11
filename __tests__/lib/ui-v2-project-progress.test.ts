@@ -1,4 +1,4 @@
-import { computeProjectProgress } from "@/lib/ui-v2/project-progress";
+import { ACCONTO_DOCUMENT_TYPE, computeProjectProgress } from "@/lib/ui-v2/project-progress";
 import { buildProjectHistory, describeHistoryAction } from "@/lib/ui-v2/project-history";
 
 const kanbans = [
@@ -81,20 +81,56 @@ describe("computeProjectProgress", () => {
     expect(s.fattura).toMatchObject({ status: "todo", detail: "Da emettere" });
   });
 
-  it("Conferma d'ordine solo dal documento CONFERMA; Acconto sempre non registrato", () => {
-    const without = byId(computeProjectProgress({ task: { kanbanId: 3, kanbanColumnId: 30 }, kanbans, today }));
-    expect(without.conferma).toMatchObject({ status: "unrecorded", detail: "Non registrato" });
-    expect(without.acconto.status).toBe("unrecorded");
-    const withDoc = byId(
-      computeProjectProgress({
-        task: { kanbanId: 3, kanbanColumnId: 30 },
-        kanbans,
-        documents: [{ tipo_documento: "CONFERMA", created_at: "2026-09-24T10:00:00Z" }],
-        today,
-      }),
+  it("Conferma d'ordine: fatto solo con il documento final, in corso con la bozza", () => {
+    const run = (documents: Parameters<typeof computeProjectProgress>[0]["documents"]) =>
+      byId(computeProjectProgress({ task: { kanbanId: 3, kanbanColumnId: 30 }, kanbans, documents, today }));
+    expect(run(undefined).conferma).toMatchObject({ status: "unrecorded", detail: "Non registrato" });
+    expect(
+      run([{ tipo_documento: "CONFERMA", status: "final", created_at: "2026-09-24T10:00:00Z" }]).conferma,
+    ).toMatchObject({ status: "done", detail: "24.09.2026" });
+    expect(
+      run([{ tipo_documento: "CONFERMA", status: "draft", created_at: "2026-09-20T10:00:00Z" }]).conferma,
+    ).toMatchObject({ status: "current", detail: "Bozza 20.09.2026" });
+    // Una bozza più vecchia non toglie il "fatto" di un final.
+    expect(
+      run([
+        { tipo_documento: "CONFERMA", status: "draft", created_at: "2026-09-20T10:00:00Z" },
+        { tipo_documento: "CONFERMA", status: "final", created_at: "2026-09-24T10:00:00Z" },
+      ]).conferma,
+    ).toMatchObject({ status: "done", detail: "24.09.2026" });
+    // Senza stato noto non vale come final.
+    expect(run([{ tipo_documento: "CONFERMA", created_at: "2026-09-20T10:00:00Z" }]).conferma.status).toBe("current");
+    // Gli annullati non contano.
+    expect(
+      run([{ tipo_documento: "CONFERMA", status: "cancelled", created_at: "2026-09-20T10:00:00Z" }]).conferma.status,
+    ).toBe("unrecorded");
+  });
+
+  it("Acconto: dalla fattura d'acconto e dai suoi incassi", () => {
+    const run = (
+      documents?: Parameters<typeof computeProjectProgress>[0]["documents"],
+      payments?: Parameters<typeof computeProjectProgress>[0]["payments"],
+    ) =>
+      byId(computeProjectProgress({ task: { kanbanId: 3, kanbanColumnId: 30 }, kanbans, documents, payments, today }))
+        .acconto;
+    expect(run()).toMatchObject({ status: "unrecorded", detail: "Non registrato" });
+    const doc = { id: "d1", tipo_documento: ACCONTO_DOCUMENT_TYPE, status: "final", created_at: "2026-10-01T09:00:00Z" };
+    expect(run([doc])).toMatchObject({ status: "current", detail: "Emessa 01.10.2026" });
+    expect(run([{ ...doc, status: "draft" }]).status).toBe("current");
+    expect(
+      run([doc], [
+        { documento_id: "d1", data_incasso: "2026-10-20" },
+        { documento_id: "d1", data_incasso: "2026-10-15" },
+      ]),
+    ).toMatchObject({ status: "done", detail: "Incassato 15.10.2026" });
+    // Un incasso di un altro documento non conta.
+    expect(run([doc], [{ documento_id: "altro", data_incasso: "2026-10-15" }]).status).toBe("current");
+    // Fattura d'acconto annullata: come se non esistesse.
+    expect(run([{ ...doc, status: "cancelled" }], [{ documento_id: "d1", data_incasso: "2026-10-15" }]).status).toBe(
+      "unrecorded",
     );
-    expect(withDoc.conferma).toMatchObject({ status: "done", detail: "24.09.2026" });
-    expect(withDoc.acconto.status).toBe("unrecorded");
+    // Una FATTURA normale non è un acconto.
+    expect(run([{ ...doc, tipo_documento: "FATTURA" }]).status).toBe("unrecorded");
   });
 
   it("offerta in corso, vinta o persa secondo la colonna", () => {

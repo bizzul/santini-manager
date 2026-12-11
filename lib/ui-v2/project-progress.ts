@@ -3,7 +3,8 @@
  *
  * Otto passi uguali per tutti gli spazi. Le fonti sono solo i dati esistenti:
  * posizione della card e flag delle Kanban, `column_type`, azioni
- * `move_task_kanban`, date della card e tabella `documenti`. Quando un dato non
+ * `move_task_kanban`, date della card, tabella `documenti` e, quando esisterà,
+ * `documenti_incassi`. Quando un dato non
  * esiste il passo resta "non registrato": niente deduzioni.
  */
 import { formatDateCH, toDayKey } from "@/lib/ui-v2/format";
@@ -81,15 +82,32 @@ export type ProgressAction = {
 };
 
 export type ProgressDocument = {
+  id?: string | number | null;
   tipo_documento?: string | null;
+  /** `documenti.status`: draft, final, cancelled. */
+  status?: string | null;
   created_at?: string | null;
 };
+
+/**
+ * Incasso registrato su un documento (proposta `documenti_incassi`,
+ * docs/ui-v2/DB-LOTTO1.md). La tabella non esiste ancora: finché non c'è,
+ * nessuno passa incassi e l'Acconto si ferma a "in corso".
+ */
+export type ProgressPayment = {
+  documento_id?: string | number | null;
+  data_incasso?: string | null;
+};
+
+/** Tipo di documento della fattura d'acconto (proposta, non ancora in DOCUMENT_TYPES). */
+export const ACCONTO_DOCUMENT_TYPE = "FATTURA_ACCONTO";
 
 export type ProgressInput = {
   task: ProgressTask;
   kanbans: ProgressKanban[];
   actions?: ProgressAction[];
   documents?: ProgressDocument[];
+  payments?: ProgressPayment[];
   today?: Date;
 };
 
@@ -139,6 +157,13 @@ function earliestDocument(
   return documents
     .filter((d) => d.tipo_documento === type)
     .sort((a, b) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")))[0];
+}
+
+/** Documenti del tipo indicato, esclusi gli annullati, dal più vecchio. */
+function liveDocuments(documents: ProgressDocument[], type: string): ProgressDocument[] {
+  return documents
+    .filter((d) => d.tipo_documento === type && d.status !== "cancelled")
+    .sort((a, b) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")));
 }
 
 /** Prima volta che la card è entrata in una Kanban della fase indicata. */
@@ -213,13 +238,39 @@ export function computeProjectProgress(input: ProgressInput): ProgressStep[] {
   }
 
   // 2. Conferma d'ordine: documento CONFERMA collegato alla card.
-  const confermaDoc = earliestDocument(documents, "CONFERMA");
-  const conferma = confermaDoc
-    ? step("conferma", "done", fmt(confermaDoc.created_at))
-    : step("conferma", "unrecorded", "");
+  //    Fatto solo in stato final; in bozza è in corso; gli annullati non contano.
+  const confermaDocs = liveDocuments(documents, "CONFERMA");
+  const confermaFinal = confermaDocs.find((d) => d.status === "final");
+  let conferma: ProgressStep;
+  if (confermaFinal) {
+    conferma = step("conferma", "done", fmt(confermaFinal.created_at));
+  } else if (confermaDocs.length > 0) {
+    const draftDate = fmt(confermaDocs[0].created_at);
+    conferma = step("conferma", "current", draftDate ? `Bozza ${draftDate}` : "Bozza");
+  } else {
+    conferma = step("conferma", "unrecorded", "");
+  }
 
-  // 3. Acconto: nessun dato proprio finché non esiste (Pacchetto 9).
-  const acconto = step("acconto", "unrecorded", "");
+  // 3. Acconto: fattura d'acconto collegata alla card (FATTURA_ACCONTO).
+  //    In corso se esiste, fatto con un incasso registrato, altrimenti non registrato.
+  const accontoDocs = liveDocuments(documents, ACCONTO_DOCUMENT_TYPE);
+  const accontoIds = new Set(
+    accontoDocs.filter((d) => d.id != null).map((d) => String(d.id)),
+  );
+  const accontoPaid = (input.payments ?? [])
+    .filter((p) => p.documento_id != null && accontoIds.has(String(p.documento_id)))
+    .map((p) => dateOnly(p.data_incasso))
+    .filter((d): d is string => Boolean(d))
+    .sort()[0];
+  let acconto: ProgressStep;
+  if (accontoDocs.length === 0) {
+    acconto = step("acconto", "unrecorded", "");
+  } else if (accontoPaid) {
+    acconto = step("acconto", "done", `Incassato ${fmt(accontoPaid)}`);
+  } else {
+    const issued = fmt(accontoDocs[0].created_at);
+    acconto = step("acconto", "current", issued ? `Emessa ${issued}` : "");
+  }
 
   // 4. AVOR
   const avorEntry = firstEntryInto(actions, kanbans, "work");
