@@ -59,6 +59,57 @@ export function optionalMittenteContacts(
   return out;
 }
 
+/**
+ * Testi dei documenti personalizzabili per spazio (lotto 2, impaginazione v2).
+ * Chiave `testiDocumenti` in `document_template_config`, JSON facoltativo:
+ * un testo assente o vuoto lascia il testo predefinito del renderer v2.
+ * Il renderer attuale non li usa.
+ */
+export interface TestiDocumentoTipo {
+  /** Testo d'apertura dopo l'appellativo. */
+  apertura?: string;
+  /** Titolo del riquadro di accettazione del cliente. */
+  accettazione?: string;
+  /** Frase sotto il titolo di accettazione. */
+  notaAccettazione?: string;
+}
+
+export interface TestiDocumentiTemplate {
+  /** Saluti sopra il nome della ditta (comuni a tutti i tipi). */
+  saluti?: string;
+  OFFERTA?: TestiDocumentoTipo;
+  CONFERMA?: TestiDocumentoTipo;
+}
+
+export const TESTI_DOCUMENTI_TIPI = ["OFFERTA", "CONFERMA"] as const;
+
+function optionalTestiTipo(value: unknown): TestiDocumentoTipo | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const v = value as Record<string, unknown>;
+  const out: TestiDocumentoTipo = {};
+  for (const key of ["apertura", "accettazione", "notaAccettazione"] as const) {
+    const text = optionalTemplateText(v[key]);
+    if (text) out[key] = text;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Solo i testi compilati; nessuna chiave se non ce n'è nessuno. */
+export function optionalTestiDocumenti(
+  value: unknown,
+): { testiDocumenti?: TestiDocumentiTemplate } {
+  if (!value || typeof value !== "object") return {};
+  const v = value as Record<string, unknown>;
+  const out: TestiDocumentiTemplate = {};
+  const saluti = optionalTemplateText(v.saluti);
+  if (saluti) out.saluti = saluti;
+  for (const tipo of TESTI_DOCUMENTI_TIPI) {
+    const t = optionalTestiTipo(v[tipo]);
+    if (t) out[tipo] = t;
+  }
+  return Object.keys(out).length ? { testiDocumenti: out } : {};
+}
+
 export interface BancaTemplate {
   nome: string;
   iban: string;
@@ -99,6 +150,8 @@ export interface DocumentTemplateConfig {
   letterheadLayoutPreset?: LetterheadLayoutPresetId | null;
   /** Modello carta intestata per ogni tipo documento. */
   templatesByType?: Partial<Record<DocumentTypeId, DocumentTypeTemplateEntry>>;
+  /** Testi personalizzati dell'impaginazione v2 (facoltativi). */
+  testiDocumenti?: TestiDocumentiTemplate;
 }
 
 export interface DocumentTemplate {
@@ -116,6 +169,8 @@ export interface DocumentTemplate {
   letterheadBasePdf: LetterheadBasePdf | null;
   pdfmeTemplate: Template | null;
   pageFormat: DocumentPageFormat;
+  /** Presente solo se lo spazio ha compilato almeno un testo. */
+  testiDocumenti?: TestiDocumentiTemplate;
 }
 
 /** Default neutro: nessun dato tenant hardcoded. */
@@ -218,6 +273,7 @@ export function mergeDocumentTemplate(
     termineFornituraDefault:
       cfg.termineFornituraDefault ?? base.termineFornituraDefault,
     pageFormat: DEFAULT_DOCUMENT_PAGE_FORMAT,
+    ...optionalTestiDocumenti(cfg.testiDocumenti),
   };
 }
 

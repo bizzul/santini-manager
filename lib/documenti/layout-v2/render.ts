@@ -274,7 +274,20 @@ export async function renderLayoutV2Pdf(
       condRows.reduce((h, r) => h + r.lines.length * 8.3 * 1.38 + 1.3 * MM, 0)
     : 0;
   const sig = signatureTexts(input);
-  const SIGNATURES_H = 5 * MM + 8.5 * 1.38 * 2 + 8 * MM + 7.5 * 1.38 + 4 * MM + (sig.acceptanceNote ? 7.8 * 1.38 + 1.5 * MM : 0);
+  // Testi delle firme: personalizzabili per spazio, quindi vanno a capo.
+  const SIG_COL_W = (CONTENT_W - 12 * MM) / 2;
+  const SIG_LH = 8.5 * 1.38;
+  const NOTE_LH = 7.8 * 1.38;
+  const sigLines = {
+    greeting: wrap(s(sig.greeting), fonts.regular, 8.5, SIG_COL_W),
+    company: wrap(s(sig.company), fonts.bold, 8.5, SIG_COL_W),
+    title: wrap(s(sig.acceptanceTitle), fonts.bold, 8.5, SIG_COL_W),
+    note: sig.acceptanceNote ? wrap(s(sig.acceptanceNote), fonts.regular, 7.8, SIG_COL_W) : [],
+  };
+  const sigLeftH = (sigLines.greeting.length + sigLines.company.length) * SIG_LH;
+  const sigRightH =
+    sigLines.title.length * SIG_LH + (sigLines.note.length ? 1.5 * MM + sigLines.note.length * NOTE_LH : 0);
+  const SIGNATURES_H = 5 * MM + Math.max(sigLeftH, sigRightH) + 8 * MM + 7.5 * 1.38 + 4 * MM;
 
   type Drawable =
     | { kind: "intro" }
@@ -525,21 +538,33 @@ export async function renderLayoutV2Pdf(
   };
 
   const drawSignatures = (page: PDFPage, top: number) => {
-    const colW = (CONTENT_W - 12 * MM) / 2;
+    const colW = SIG_COL_W;
     const leftX = LEFT;
     const rightX = LEFT + colW + 12 * MM;
-    const lh = 8.5 * 1.38;
+    const lh = SIG_LH;
     const cursor = top + 5 * MM;
-    text(page, sig.greeting, leftX, baselineFromTop(cursor, 8.5, lh), 8.5);
-    text(page, sig.company, leftX, baselineFromTop(cursor + lh, 8.5, lh), 8.5, { bold: true });
-    text(page, sig.acceptanceTitle, rightX, baselineFromTop(cursor, 8.5, lh), 8.5, { bold: true });
-    let rightCursor = cursor + lh;
-    if (sig.acceptanceNote) {
-      rightCursor += 1.5 * MM;
-      text(page, sig.acceptanceNote, rightX, baselineFromTop(rightCursor, 7.8, 7.8 * 1.38), 7.8, { color: MUTED });
-      rightCursor += 7.8 * 1.38;
+    let leftCursor = cursor;
+    for (const line of sigLines.greeting) {
+      text(page, line, leftX, baselineFromTop(leftCursor, 8.5, lh), 8.5);
+      leftCursor += lh;
     }
-    const lineTop = Math.max(cursor + 2 * lh, rightCursor) + 8 * MM;
+    for (const line of sigLines.company) {
+      text(page, line, leftX, baselineFromTop(leftCursor, 8.5, lh), 8.5, { bold: true });
+      leftCursor += lh;
+    }
+    let rightCursor = cursor;
+    for (const line of sigLines.title) {
+      text(page, line, rightX, baselineFromTop(rightCursor, 8.5, lh), 8.5, { bold: true });
+      rightCursor += lh;
+    }
+    if (sigLines.note.length) {
+      rightCursor += 1.5 * MM;
+      for (const line of sigLines.note) {
+        text(page, line, rightX, baselineFromTop(rightCursor, 7.8, NOTE_LH), 7.8, { color: MUTED });
+        rightCursor += NOTE_LH;
+      }
+    }
+    const lineTop = Math.max(leftCursor, rightCursor) + 8 * MM;
     hline(page, lineTop, 0.5, INK, leftX, leftX + colW);
     const half = (colW - 6 * MM) / 2;
     hline(page, lineTop, 0.5, INK, rightX, rightX + half);

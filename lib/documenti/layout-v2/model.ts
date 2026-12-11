@@ -160,7 +160,8 @@ export function titleParts(input: LayoutV2Input): { title: string; subtitle: str
   };
 }
 
-const OPENING_TEXT: Record<LayoutV2DocType, string> = {
+/** Testi predefiniti: valgono se lo spazio non ha scritto i suoi nel template. */
+export const DEFAULT_OPENING_TEXT: Record<LayoutV2DocType, string> = {
   OFFERTA:
     "con piacere le inviamo l'offerta per la fornitura e posa delle seguenti posizioni. " +
     "La ringraziamo molto per la collaborazione e rimaniamo a disposizione per qualsiasi informazione.",
@@ -174,7 +175,7 @@ export function openingText(input: LayoutV2Input): { salutation: string; body: s
   const aca = clean(input.destinatario.aca);
   return {
     salutation: aca ? `Gentile ${aca},` : "Gentili signore e signori,",
-    body: OPENING_TEXT[input.tipo],
+    body: clean(input.testi?.apertura) || DEFAULT_OPENING_TEXT[input.tipo],
   };
 }
 
@@ -204,6 +205,20 @@ export function conditionsBlock(
   };
 }
 
+export const DEFAULT_SIGNATURE_TEXTS: {
+  saluti: string;
+} & Record<LayoutV2DocType, { accettazione: string; notaAccettazione: string | null }> = {
+  saluti: "Con i migliori saluti",
+  OFFERTA: {
+    accettazione: "Accettazione dell'offerta",
+    notaAccettazione: "Firmando accettate l'offerta e le condizioni indicate.",
+  },
+  CONFERMA: {
+    accettazione: "Per accettazione della conferma d'ordine",
+    notaAccettazione: null,
+  },
+};
+
 /** Firme: saluti della ditta a sinistra, accettazione del cliente a destra. */
 export function signatureTexts(input: LayoutV2Input): {
   greeting: string;
@@ -211,13 +226,12 @@ export function signatureTexts(input: LayoutV2Input): {
   acceptanceTitle: string;
   acceptanceNote: string | null;
 } {
+  const testi = input.testi ?? {};
   return {
-    greeting: "Con i migliori saluti",
+    greeting: clean(testi.saluti) || DEFAULT_SIGNATURE_TEXTS.saluti,
     company: clean(input.mittente.ragioneSociale),
-    acceptanceTitle:
-      input.tipo === "CONFERMA" ? "Per accettazione della conferma d'ordine" : "Accettazione dell'offerta",
-    acceptanceNote:
-      input.tipo === "OFFERTA" ? "Firmando accettate l'offerta e le condizioni indicate." : null,
+    acceptanceTitle: clean(testi.accettazione) || DEFAULT_SIGNATURE_TEXTS[input.tipo].accettazione,
+    acceptanceNote: clean(testi.notaAccettazione) || DEFAULT_SIGNATURE_TEXTS[input.tipo].notaAccettazione,
   };
 }
 

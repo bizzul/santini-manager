@@ -9,6 +9,8 @@ import {
   isLayoutV2DocType,
   layoutV2Filename,
   openingText,
+  signatureTexts,
+  DEFAULT_OPENING_TEXT,
   paginateFlow,
   recipientLines,
   rigaDatiFromConfigurazione,
@@ -128,6 +130,39 @@ describe("layout v2: dati", () => {
       template: ZZTEST_TEMPLATE,
     });
     expect(openingText(senzaAca).salutation).toBe("Gentili signore e signori,");
+  });
+
+  it("testi: quelli dello spazio, altrimenti i predefiniti", () => {
+    expect(signatureTexts(offerta())).toEqual({
+      greeting: "Con i migliori saluti",
+      company: "ZZTEST Falegnameria SA",
+      acceptanceTitle: "Accettazione dell'offerta",
+      acceptanceNote: "Firmando accettate l'offerta e le condizioni indicate.",
+    });
+    const template = {
+      ...ZZTEST_TEMPLATE,
+      testiDocumenti: {
+        saluti: "Cordiali saluti",
+        OFFERTA: { apertura: "Testo offerta ZZTEST." },
+        CONFERMA: { apertura: "Testo conferma ZZTEST.", notaAccettazione: "Ritornare firmata." },
+      },
+    };
+    const o = buildLayoutV2Input({ doc: zztestDoc("OFFERTA"), righe: [], template });
+    expect(openingText(o).body).toBe("Testo offerta ZZTEST.");
+    expect(signatureTexts(o).greeting).toBe("Cordiali saluti");
+    expect(signatureTexts(o).acceptanceTitle).toBe("Accettazione dell'offerta");
+    const c = buildLayoutV2Input({ doc: zztestDoc("CONFERMA"), righe: [], template });
+    expect(openingText(c).body).toBe("Testo conferma ZZTEST.");
+    expect(signatureTexts(c)).toMatchObject({
+      acceptanceTitle: "Per accettazione della conferma d'ordine",
+      acceptanceNote: "Ritornare firmata.",
+    });
+    const vuoti = buildLayoutV2Input({
+      doc: zztestDoc("OFFERTA"),
+      righe: [],
+      template: { ...ZZTEST_TEMPLATE, testiDocumenti: { OFFERTA: { apertura: "   " } } },
+    });
+    expect(openingText(vuoti).body).toBe(DEFAULT_OPENING_TEXT.OFFERTA);
   });
 
   it("condizioni: offerta e conferma (con date della card)", () => {

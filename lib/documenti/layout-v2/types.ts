@@ -70,4 +70,13 @@ export type LayoutV2Input = {
   logoPng?: Uint8Array | null;
   /** Colore d'accento dello spazio (`colori.primario`), es. "#1e3a5f". */
   accentColor?: string | null;
+  /** Testi personalizzati dello spazio; se mancano, i testi predefiniti. */
+  testi?: LayoutV2Testi | null;
+};
+
+export type LayoutV2Testi = {
+  apertura?: string | null;
+  saluti?: string | null;
+  accettazione?: string | null;
+  notaAccettazione?: string | null;
 };

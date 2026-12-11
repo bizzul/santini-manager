@@ -96,6 +96,20 @@ describe("renderer PDF v2", () => {
     }
   });
 
+  it("testi personalizzati lunghi vanno a capo senza errori", async () => {
+    const lungo = "Testo ZZTEST personalizzato dallo spazio, volutamente lungo per andare a capo. ".repeat(4);
+    const input = buildLayoutV2Input({
+      doc: zztestDoc("CONFERMA"),
+      righe: ZZTEST_RIGHE.slice(0, 2),
+      template: {
+        ...ZZTEST_TEMPLATE,
+        testiDocumenti: { saluti: lungo, CONFERMA: { apertura: lungo, accettazione: lungo, notaAccettazione: lungo } },
+      },
+    });
+    const { bytes, pages } = await renderLayoutV2Pdf(input);
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(pages);
+  });
+
   it("senza logo, senza righe e con caratteri fuori WinAnsi non fallisce", async () => {
     const input = buildLayoutV2Input({
       doc: zztestDoc("OFFERTA", { oggetto: "Prova ≥ 2 → ok 🙂", note: "Ω ok" }),

@@ -87,7 +87,7 @@ export async function GET(
       resolvedMittente: resolved.mittente,
       missingFields: getDocumentTemplateMissingLabels(resolved),
       pageFormat: resolved.pageFormat,
-      // Con UI v2 la finestra mostra anche telefono, e-mail e sito.
+      // Con UI v2 la finestra mostra anche telefono, e-mail, sito e i testi di offerta e conferma.
       uiV2Enabled: await getUiV2EnabledForSite(siteResult.data.id),
     });
   } catch (error) {

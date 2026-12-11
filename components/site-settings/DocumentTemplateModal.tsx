@@ -18,7 +18,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Paperclip, Sparkles, Upload, X } from "lucide-react";
 import { toast } from "@/lib/toast";
-import type { DocumentTemplateConfig, LetterheadBasePdf } from "@/lib/documenti/template-types";
+import type {
+  DocumentTemplateConfig,
+  LetterheadBasePdf,
+  TestiDocumentiTemplate,
+  TestiDocumentoTipo,
+} from "@/lib/documenti/template-types";
+import {
+  DEFAULT_OPENING_TEXT,
+  DEFAULT_SIGNATURE_TEXTS,
+} from "@/lib/documenti/layout-v2/model";
 import type { TemplateStructureMap } from "@/lib/documenti/template-structure-types";
 import type { Template } from "@pdfme/common";
 import {
@@ -84,6 +93,12 @@ const emptyConfig = (): DocumentTemplateConfig => ({
   structureAnalyzedAt: null,
 });
 
+/** Campi dei testi personalizzabili dell'impaginazione v2 (solo con UI v2). */
+const TESTI_TIPI: Array<{ tipo: "OFFERTA" | "CONFERMA"; label: string }> = [
+  { tipo: "OFFERTA", label: "Offerta" },
+  { tipo: "CONFERMA", label: "Conferma d'ordine" },
+];
+
 const PLACEHOLDER_GUIDE = `Esempio placeholder:
 {{mittente.ragioneSociale}}
 {{destinatario.nome}}
@@ -113,7 +128,7 @@ export default function DocumentTemplateModal({
     useState<TemplateStructureMap | null>(null);
   // UI v2 dello spazio (letto dall'API): solo allora si mostrano telefono,
   // e-mail e sito, usati dall'impaginazione PDF v2.
-  const [showContactFields, setShowContactFields] = useState(false);
+  const [showUiV2Fields, setShowUiV2Fields] = useState(false);
 
   useEffect(() => {
     if (open) loadConfig();
@@ -136,7 +151,7 @@ export default function DocumentTemplateModal({
         setCondizioniText((cfg.condizioniDefault ?? []).join("\n"));
         setLogoUrl(cfg.logoUrl ?? data.logoUrl ?? null);
         setStructurePreview(cfg.structureMap ?? null);
-        setShowContactFields(data.uiV2Enabled === true);
+        setShowUiV2Fields(data.uiV2Enabled === true);
       }
     } catch {
       toast.error("Errore nel caricamento del template");
@@ -688,7 +703,7 @@ export default function DocumentTemplateModal({
                   />
                 </div>
               </div>
-              {showContactFields ? (
+              {showUiV2Fields ? (
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="space-y-2">
                     <Label htmlFor="mittente-telefono">Telefono</Label>
@@ -777,6 +792,12 @@ export default function DocumentTemplateModal({
                   }
                 />
               </div>
+              {showUiV2Fields ? (
+                <TestiDocumentiFields
+                  value={config.testiDocumenti}
+                  onChange={(testiDocumenti) => setConfig({ ...config, testiDocumenti })}
+                />
+              ) : null}
             </TabsContent>
 
             <TabsContent
@@ -920,5 +941,80 @@ export default function DocumentTemplateModal({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Testi di offerta e conferma nell'impaginazione v2. Un campo vuoto lascia il
+ * testo predefinito, mostrato come suggerimento.
+ */
+function TestiDocumentiFields({
+  value,
+  onChange,
+}: {
+  value: TestiDocumentiTemplate | undefined;
+  onChange: (next: TestiDocumentiTemplate) => void;
+}) {
+  const testi = value ?? {};
+  const setTipo = (tipo: "OFFERTA" | "CONFERMA", key: keyof TestiDocumentoTipo, text: string) =>
+    onChange({ ...testi, [tipo]: { ...(testi[tipo] ?? {}), [key]: text } });
+
+  return (
+    <div className="space-y-4 rounded-lg border p-4">
+      <div className="space-y-1">
+        <p className="text-sm font-medium">Testi di offerta e conferma d&apos;ordine</p>
+        <p className="text-sm text-muted-foreground">
+          Valgono per la nuova impaginazione dei PDF. Un campo vuoto usa il testo predefinito.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="testi-saluti">Saluti</Label>
+        <Input
+          id="testi-saluti"
+          placeholder={DEFAULT_SIGNATURE_TEXTS.saluti}
+          value={testi.saluti ?? ""}
+          onChange={(e) => onChange({ ...testi, saluti: e.target.value })}
+        />
+      </div>
+      {TESTI_TIPI.map(({ tipo, label }) => {
+        const t = testi[tipo] ?? {};
+        const id = tipo.toLowerCase();
+        return (
+          <fieldset key={tipo} className="space-y-3">
+            <legend className="text-sm font-medium">{label}</legend>
+            <div className="space-y-2">
+              <Label htmlFor={`testi-${id}-apertura`}>Testo d&apos;apertura</Label>
+              <Textarea
+                id={`testi-${id}-apertura`}
+                rows={3}
+                placeholder={DEFAULT_OPENING_TEXT[tipo]}
+                value={t.apertura ?? ""}
+                onChange={(e) => setTipo(tipo, "apertura", e.target.value)}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor={`testi-${id}-accettazione`}>Titolo dell&apos;accettazione</Label>
+                <Input
+                  id={`testi-${id}-accettazione`}
+                  placeholder={DEFAULT_SIGNATURE_TEXTS[tipo].accettazione}
+                  value={t.accettazione ?? ""}
+                  onChange={(e) => setTipo(tipo, "accettazione", e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={`testi-${id}-nota`}>Frase sotto l&apos;accettazione</Label>
+                <Input
+                  id={`testi-${id}-nota`}
+                  placeholder={DEFAULT_SIGNATURE_TEXTS[tipo].notaAccettazione ?? "Nessuna"}
+                  value={t.notaAccettazione ?? ""}
+                  onChange={(e) => setTipo(tipo, "notaAccettazione", e.target.value)}
+                />
+              </div>
+            </div>
+          </fieldset>
+        );
+      })}
+    </div>
   );
 }

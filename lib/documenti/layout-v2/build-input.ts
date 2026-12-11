@@ -67,7 +67,7 @@ export function sellProductIdOfRiga(riga: Pick<LayoutV2RigaRow, "articolo_id" | 
 export function buildLayoutV2Input(args: {
   doc: LayoutV2DocRow & { tipo_documento: LayoutV2DocType };
   righe: LayoutV2RigaRow[];
-  template: Pick<DocumentTemplate, "mittente" | "banca" | "colori">;
+  template: Pick<DocumentTemplate, "mittente" | "banca" | "colori" | "testiDocumenti">;
   task?: LayoutV2TaskRow | null;
   /** Nome della categoria per id del prodotto di vendita. */
   categoriaBySellProductId?: Map<string, string>;
@@ -148,5 +148,11 @@ export function buildLayoutV2Input(args: {
     banca: { nome: template.banca.nome, iban: template.banca.iban },
     logoPng: args.logoPng ?? null,
     accentColor: template.colori?.primario ?? null,
+    testi: {
+      saluti: template.testiDocumenti?.saluti ?? null,
+      apertura: template.testiDocumenti?.[tipo]?.apertura ?? null,
+      accettazione: template.testiDocumenti?.[tipo]?.accettazione ?? null,
+      notaAccettazione: template.testiDocumenti?.[tipo]?.notaAccettazione ?? null,
+    },
   };
 }
