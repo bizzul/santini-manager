@@ -115,6 +115,24 @@ import { getPrimaryClientContact, isEquivalentClientContact } from "@/lib/client
 import { FatturazioneReadinessPanel } from "./FatturazioneReadinessPanel";
 import { isFatturazioneKanban } from "@/lib/fatturazione-readiness";
 import { ProjectTypedCommentsField } from "@/components/project/ProjectTypedCommentsField";
+import Link from "next/link";
+import { useUiV2 } from "@/components/site-ui-version";
+import { V2Button } from "@/components/table/v2/controls";
+import {
+  GenerateDocumentMenuV2,
+  MoneyInputV2,
+  ProjectCommentsV2,
+  ProjectHistoryListV2,
+  ProjectProgressV2,
+  ProjectSheetHeaderV2,
+  SheetPanelV2,
+} from "@/components/kanbans/v2/project-sheet-v2";
+import { computeProjectProgress } from "@/lib/ui-v2/project-progress";
+import { buildProjectHistory } from "@/lib/ui-v2/project-history";
+import { toDayKey } from "@/lib/ui-v2/format";
+import { TASK_COMMENT_TYPES } from "@/lib/task-typed-comments";
+import { getProjectSheetData } from "@/app/sites/[domain]/projects/actions/get-project-sheet-data.action";
+import { archiveItem } from "@/app/sites/[domain]/kanban/actions/archived-item-action";
 import {
   emptyTypedComments,
   parseTypedComments,
@@ -131,6 +149,12 @@ type Props = {
   history: any;
   domain?: string;
   onTaskUpdated?: () => void;
+  /**
+   * UI v2: la finestra che apre la scheda usa il layout in una schermata.
+   * Lo passano solo `projects/dialogEdit.tsx` e `Card.tsx`; gli altri punti
+   * (creazione offerta, calendari) restano come oggi.
+   */
+  layoutV2?: boolean;
 };
 
 type Supplier = {
@@ -386,6 +410,7 @@ const EditTaskKanban = ({
   history,
   domain,
   onTaskUpdated,
+  layoutV2 = false,
 }: Props) => {
   const router = useRouter();
   const { toast } = useToast();
@@ -1639,6 +1664,88 @@ const EditTaskKanban = ({
     }
   };
 
+  const uiV2 = useUiV2() && layoutV2;
+  const [sheetData, setSheetData] = useState<{ actions: any[]; documents: any[] }>({
+    actions: [],
+    documents: [],
+  });
+  const [sheetDataLoading, setSheetDataLoading] = useState(false);
+  useEffect(() => {
+    if (!uiV2 || !domain || !taskId) return;
+    let cancelled = false;
+    setSheetDataLoading(true);
+    getProjectSheetData(domain, taskId)
+      .then((result) => {
+        if (!cancelled) setSheetData({ actions: result.actions, documents: result.documents });
+      })
+      .catch((error) => logger.error("Error fetching project sheet data:", error))
+      .finally(() => {
+        if (!cancelled) setSheetDataLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [uiV2, domain, taskId]);
+  const handleArchiveV2 = useCallback(async () => {
+    if (!taskId) return;
+    const wasArchived = Boolean(resource?.archived);
+    try {
+      await archiveItem(!wasArchived, taskId, domain);
+      toast({
+        description: wasArchived
+          ? `${resource?.unique_code ?? "Progetto"} è stato ripristinato.`
+          : `${resource?.unique_code ?? "Progetto"} è stato archiviato.`,
+      });
+      onTaskUpdated?.();
+      handleClose(false);
+      router.refresh();
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        description: error instanceof Error ? error.message : "Archiviazione non riuscita",
+      });
+    }
+  }, [taskId, resource?.archived, resource?.unique_code, domain, toast, onTaskUpdated, handleClose, router]);
+
+  // ---------------------------------------------------------------------------
+  // UI v2 (Pacchetto 4): stessa scheda, resa in una schermata. Stato,
+  // validazione, chiamate e salvataggi sono quelli sopra; qui cambia solo
+  // ciò che viene reso quando il flag è acceso.
+  // ---------------------------------------------------------------------------
+  const watchedTypedComments = form.watch("typed_comments");
+  const watchedProgressDates = form.watch([
+    "termine_produzione",
+    "produzione_data_fine",
+    "posa_data_inizio",
+    "posa_data_fine",
+    "data_fatturazione",
+  ]);
+  const progressSteps = useMemo(() => {
+    if (!uiV2) return [];
+    const asDay = (value: unknown) =>
+      value instanceof Date ? toDayKey(value) : typeof value === "string" ? value : null;
+    const [termine, prodFine, posaInizio, posaFine, fatturazione] = watchedProgressDates;
+    return computeProjectProgress({
+      task: {
+        kanbanId: selectedKanbanId,
+        kanbanColumnId: selectedColumnId,
+        offer_send_date: resource?.offer_send_date ?? null,
+        termine_produzione: asDay(termine),
+        produzione_data_fine: asDay(prodFine),
+        posa_data_inizio: asDay(posaInizio),
+        posa_data_fine: asDay(posaFine),
+        data_fatturazione: asDay(fatturazione),
+      },
+      kanbans,
+      actions: sheetData.actions,
+      documents: sheetData.documents,
+    });
+  }, [uiV2, watchedProgressDates, selectedKanbanId, selectedColumnId, resource?.offer_send_date, kanbans, sheetData]);
+  const historyEntries = useMemo(
+    () => (uiV2 ? buildProjectHistory(sheetData.actions, { kanbans }) : []),
+    [uiV2, sheetData.actions, kanbans],
+  );
+
   // Add null check for resource after all hooks and functions
   if (!resource) {
     return <div>Loading...</div>;
@@ -1646,6 +1753,921 @@ const EditTaskKanban = ({
 
   if (isLoading) {
     return <div>Caricamento dati...</div>;
+  }
+
+  if (uiV2) {
+    const v2Label = "text-[length:var(--v2-fs-secondary)] font-medium text-muted-foreground";
+    const selectedKanban = kanbans.find((k) => k.id === selectedKanbanId);
+    const selectedColumn = kanbanColumns.find((c) => c.id === selectedColumnId);
+    const statusLabel = [selectedKanban?.title, selectedColumn?.title].filter(Boolean).join(" · ");
+    const clientName = selectedClient
+      ? selectedClient.businessName ||
+        `${selectedClient.individualLastName || ""} ${selectedClient.individualFirstName || ""}`.trim() ||
+        "Cliente"
+      : "";
+    const objectName = form.watch("name");
+    const totalPieces = offerProducts.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0);
+    const totalHours = involvedCollaborators.reduce((total, c) => total + c.hours, 0);
+
+    const renderCollaboratorPicker = (
+      keyPrefix: string,
+      selected: string[],
+      setSelected: React.Dispatch<React.SetStateAction<string[]>>,
+      disabled?: boolean,
+    ) => (
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="outline" size="sm" className="w-full justify-between" disabled={disabled}>
+            <span>Assegna collaboratori</span>
+            <span className="min-w-[22px] rounded-md bg-muted px-1.5 text-[length:var(--v2-fs-secondary)] text-muted-foreground">
+              {selected.length}
+            </span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[360px] max-w-[90vw] p-2" align="start">
+          {availableCollaborators.length > 0 ? (
+            <div className="max-h-[260px] overflow-y-auto space-y-1">
+              {availableCollaborators.map((collaborator) => {
+                const isChecked = selected.includes(collaborator.id);
+                return (
+                  <label
+                    key={`${keyPrefix}-${collaborator.id}`}
+                    className="flex cursor-pointer items-center gap-2 rounded-md border border-[hsl(var(--control-border))] px-2 py-2"
+                  >
+                    <Checkbox
+                      checked={isChecked}
+                      onCheckedChange={(checked) => {
+                        setSelected((current) => {
+                          if (checked) {
+                            return current.includes(collaborator.id) ? current : [...current, collaborator.id];
+                          }
+                          return current.filter((id) => id !== collaborator.id);
+                        });
+                      }}
+                    />
+                    <Avatar className="h-7 w-7">
+                      <AvatarImage src={collaborator.picture || undefined} alt={collaborator.name} />
+                      <AvatarFallback
+                        className="text-[length:var(--v2-fs-secondary)] font-semibold"
+                        style={{
+                          backgroundColor: collaborator.color || getAvatarColor(collaborator.id),
+                          color: "#fff",
+                        }}
+                      >
+                        {collaborator.initials}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="truncate">{collaborator.name}</span>
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="p-3 text-muted-foreground">Nessun collaboratore disponibile.</p>
+          )}
+        </PopoverContent>
+      </Popover>
+    );
+
+    return (
+      <>
+        <Form {...form}>
+          <form
+            className="v2-project-sheet flex h-full min-h-0 w-full min-w-0 flex-col gap-3"
+            onSubmit={form.handleSubmit(onSubmit)}
+          >
+            <ProjectSheetHeaderV2
+              title={`Modifica ${form.watch("unique_code") || resource?.unique_code || "progetto"}`}
+              status={statusLabel || undefined}
+              subtitle={[clientName, objectName].filter(Boolean).join(" · ") || undefined}
+              pdfActions={
+                !isCreate && domain && taskId ? (
+                  <ProjectSummaryPdfButton domain={domain} taskId={taskId} variant="outline" />
+                ) : null
+              }
+              isCreate={isCreate}
+              isSubmitting={isSubmitting}
+              isDeleting={isDeleting}
+              submitLabel={isCreate ? "Crea offerta" : "Salva"}
+              onArchive={!isCreate && taskId ? handleArchiveV2 : undefined}
+              archiveLabel={resource?.archived ? "Disarchivia" : "Archivia"}
+              onDelete={!isCreate ? () => setShowDeleteConfirm(true) : undefined}
+              onCancel={() => handleClose(false)}
+            />
+
+            <ProjectProgressV2 steps={progressSteps} />
+
+            <div className="v2-project-sheet-body grid min-h-0 flex-1 grid-cols-1 gap-3 min-[1280px]:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)_minmax(0,1fr)]">
+              {/* Colonna 1: dati, prodotti, Kanban e Colonna, commenti */}
+              <div className="flex min-h-0 min-w-0 flex-col gap-3">
+                <SheetPanelV2>
+                  <div className="grid min-w-0 grid-cols-2 gap-3">
+                    <FormField
+                      control={form.control}
+                      name="unique_code"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className={v2Label}>Codice Identificativo</FormLabel>
+                          <FormControl>
+                            <Input {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      name="clientId"
+                      control={form.control}
+                      render={({ field }) => {
+                        const clientOptions = Array.isArray(clients)
+                          ? clients.map((client: Client) => ({
+                              value: client.id,
+                              label: client.businessName
+                                ? client.businessName
+                                : (client.individualLastName ?? "N/A") +
+                                  " " +
+                                  (client.individualFirstName ?? "N/A"),
+                            }))
+                          : [];
+                        return (
+                          <FormItem className="min-w-0">
+                            <FormLabel className={v2Label}>Nome cliente</FormLabel>
+                            <FormControl>
+                              <SearchSelect
+                                value={field.value || undefined}
+                                onValueChange={(value) => field.onChange(value)}
+                                disabled={isSubmitting}
+                                options={clientOptions}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        );
+                      }}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className={v2Label}>Nome oggetto</FormLabel>
+                          <FormControl>
+                            <Input {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      name="sellPrice"
+                      control={form.control}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className={v2Label}>Valore</FormLabel>
+                          <FormControl>
+                            <MoneyInputV2
+                              value={field.value}
+                              onChange={field.onChange}
+                              onBlur={field.onBlur}
+                              name={field.name}
+                              disabled={isSubmitting}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </SheetPanelV2>
+
+                <SheetPanelV2
+                  title="Prodotti"
+                  aside={
+                    offerProducts.length > 0
+                      ? `${offerProducts.length} ${offerProducts.length === 1 ? "riga" : "righe"} · ${totalPieces} ${totalPieces === 1 ? "pezzo" : "pezzi"}`
+                      : undefined
+                  }
+                  actions={
+                    <V2Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleAddOfferProduct}
+                      disabled={isSubmitting || offerProducts.length >= 5}
+                      icon={<Plus className="h-4 w-4" aria-hidden />}
+                    >
+                      Aggiungi prodotto
+                    </V2Button>
+                  }
+                >
+                  {offerProducts.length === 0 ? (
+                    <p className="text-muted-foreground">Nessun prodotto selezionato.</p>
+                  ) : (
+                    <div className="v2-sheet-products flex flex-col gap-2">
+                      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_4rem_2.25rem] gap-2">
+                        <span className={v2Label}>Categoria</span>
+                        <span className={v2Label}>Sottocategoria</span>
+                        <span className={v2Label}>Pz.</span>
+                        <span />
+                      </div>
+                      {offerProducts.map((line, index) => {
+                        const selectedCategoryId = offerProductCategoryIds[index] ?? null;
+                        const subcategoryOptions = getSubcategoryOptionsForCategory(selectedCategoryId);
+                        const selectedProduct = (products as SellProduct[]).find(
+                          (product) => product.id === line.productId
+                        );
+                        const selectedSubcategory = selectedProduct
+                          ? getProductSubcategoryName(selectedProduct).toLowerCase()
+                          : undefined;
+                        return (
+                          <div
+                            key={`${line.productId || "new"}-${index}`}
+                            className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_4rem_2.25rem] items-start gap-2"
+                          >
+                            <SearchSelect
+                              value={selectedCategoryId ?? undefined}
+                              onValueChange={(value) =>
+                                handleOfferProductCategoryChange(
+                                  index,
+                                  value === "" || value == null ? null : Number(value)
+                                )
+                              }
+                              disabled={isSubmitting}
+                              options={categoryOptions}
+                              placeholder="Seleziona categoria"
+                            />
+                            <SearchSelect
+                              value={selectedSubcategory}
+                              onValueChange={(value) => {
+                                const productId = resolveProductIdForSubcategory(
+                                  selectedCategoryId,
+                                  String(value)
+                                );
+                                handleOfferProductChange(index, { productId });
+                              }}
+                              disabled={isSubmitting || selectedCategoryId == null}
+                              options={subcategoryOptions}
+                              placeholder={
+                                selectedCategoryId == null ? "Prima la categoria" : "Seleziona sottocategoria"
+                              }
+                              emptyMessage="Nessuna sottocategoria in questa categoria."
+                            />
+                            <Input
+                              type="number"
+                              min={1}
+                              aria-label={`Pezzi riga ${index + 1}`}
+                              className="w-full min-w-0 px-1.5"
+                              value={line.quantity ?? ""}
+                              onChange={(e) =>
+                                handleOfferProductChange(index, {
+                                  quantity: e.target.value ? Number(e.target.value) : null,
+                                })
+                              }
+                              disabled={isSubmitting}
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Rimuovi riga ${index + 1}`}
+                              className="h-9 w-9 shrink-0"
+                              onClick={() => handleRemoveOfferProduct(index)}
+                              disabled={isSubmitting}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </SheetPanelV2>
+
+                {taskId && isFatturazioneKanban(resource?.kanban, resource?.column) && (
+                  <FatturazioneReadinessPanel
+                    taskId={taskId}
+                    siteId={siteId}
+                    domain={domain}
+                    onChanged={onTaskUpdated}
+                  />
+                )}
+
+                <SheetPanelV2>
+                  <div className="grid min-w-0 grid-cols-2 gap-3">
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                      <label className={v2Label}>Kanban</label>
+                      <Select
+                        value={selectedKanbanId?.toString() || "__none__"}
+                        onValueChange={(value) =>
+                          setSelectedKanbanId(value && value !== "__none__" ? parseInt(value) : null)
+                        }
+                        disabled={isSubmitting}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Seleziona una kanban" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">Nessuna kanban</SelectItem>
+                          {kanbans.map((kanban) => (
+                            <SelectItem key={kanban.id} value={kanban.id.toString()}>
+                              {kanban.title}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                      <label className={v2Label}>Colonna</label>
+                      <Select
+                        value={selectedColumnId?.toString() || "__none__"}
+                        onValueChange={(value) =>
+                          setSelectedColumnId(value && value !== "__none__" ? parseInt(value) : null)
+                        }
+                        disabled={isSubmitting || !selectedKanbanId || kanbanColumns.length === 0}
+                      >
+                        <SelectTrigger>
+                          <SelectValue
+                            placeholder={selectedKanbanId ? "Seleziona una colonna" : "Seleziona prima una kanban"}
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">Nessuna colonna</SelectItem>
+                          {kanbanColumns.map((column) => (
+                            <SelectItem key={column.id} value={column.id.toString()}>
+                              {column.title}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </SheetPanelV2>
+
+                <SheetPanelV2
+                  title="Commenti"
+                  aside={
+                    TASK_COMMENT_TYPES.filter((type) => (watchedTypedComments?.[type] ?? "").trim()).length ||
+                    undefined
+                  }
+                  fill
+                  bodyClassName="overflow-hidden pr-0"
+                >
+                  <ProjectCommentsV2
+                    control={form.control}
+                    values={watchedTypedComments}
+                    disabled={isSubmitting}
+                  />
+                </SheetPanelV2>
+              </div>
+
+              {/* Colonna 2: pianificazione, ordini fornitori, storico */}
+              <div className="flex min-h-0 min-w-0 flex-col gap-3">
+                <SheetPanelV2>
+                  <div className="grid min-w-0 grid-cols-2 gap-4">
+                    <div className="flex min-w-0 flex-col gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <h3 className="font-semibold">Produzione</h3>
+                        <label className="flex items-center gap-2 text-[length:var(--v2-fs-secondary)] text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            checked={productionRequired}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setProductionRequired(checked);
+                              if (!checked) {
+                                form.setValue("produzione_data_inizio", undefined);
+                                form.setValue("produzione_data_fine", undefined);
+                                form.setValue("produzione_ora_inizio", null);
+                                form.setValue("produzione_ora_fine", null);
+                              }
+                            }}
+                          />
+                          Richiede pianificazione
+                        </label>
+                      </div>
+                      <PlanningDateField
+                        name="produzione_data_fine"
+                        label="Data fine produzione"
+                        control={form.control}
+                        disabled={isSubmitting || !productionRequired}
+                        weekendDisabled={weekendDisabled}
+                        emptyLabel={productionRequired ? "Seleziona data" : "Non richiesto"}
+                      />
+                      {renderCollaboratorPicker(
+                        "prod",
+                        selectedProductionCollaborators,
+                        setSelectedProductionCollaborators,
+                      )}
+                      <div className="flex flex-col gap-2 border-t border-[var(--v2-divider)] pt-3">
+                        <h3 className="font-semibold">Fatturazione</h3>
+                        <PlanningDateField
+                          name="data_fatturazione"
+                          label="Data di fatturazione"
+                          control={form.control}
+                          disabled={isSubmitting}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-3">
+                      <h3 className="font-semibold">Posa</h3>
+                      <div className="flex min-w-0 items-start gap-2">
+                        <PlanningDateField
+                          name="posa_data_inizio"
+                          label="Data inizio"
+                          control={form.control}
+                          disabled={isSubmitting}
+                          weekendDisabled={weekendDisabled}
+                          className="flex-1"
+                        />
+                        <PlanningTimeField
+                          name="posa_ora_inizio"
+                          label="Ora"
+                          control={form.control}
+                          disabled={isSubmitting}
+                          className="w-[80px] shrink-0"
+                        />
+                      </div>
+                      <div className="flex min-w-0 items-start gap-2">
+                        <PlanningDateField
+                          name="posa_data_fine"
+                          label="Data fine"
+                          control={form.control}
+                          disabled={isSubmitting}
+                          weekendDisabled={weekendDisabled}
+                          className="flex-1"
+                        />
+                        <PlanningTimeField
+                          name="posa_ora_fine"
+                          label="Ora"
+                          control={form.control}
+                          disabled={isSubmitting}
+                          className="w-[80px] shrink-0"
+                        />
+                      </div>
+                      {renderCollaboratorPicker("posa", selectedPosaCollaborators, setSelectedPosaCollaborators)}
+                    </div>
+                  </div>
+                </SheetPanelV2>
+
+                <SheetPanelV2 title="Ordini fornitori" aside={taskSuppliers.length || undefined}>
+                  <div className="flex flex-col gap-2">
+                    {Array.isArray(taskSuppliers) &&
+                      taskSuppliers.map((ts) => (
+                        <div key={ts.id} className="flex flex-col gap-2 border-b border-[var(--v2-divider)] pb-2 last:border-b-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                              {ts.supplier?.short_name || ts.supplier?.name || "Unknown Supplier"}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              type="button"
+                              aria-label={`Rimuovi ${ts.supplier?.short_name || ts.supplier?.name || "fornitore"}`}
+                              onClick={() => handleDeleteSupplier(ts.supplierId)}
+                              className="h-9 w-9 shrink-0"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                          <div className="grid grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] items-end gap-2">
+                            <label className="flex min-w-0 flex-col gap-1">
+                              <span className={v2Label}>Data ordinazione</span>
+                              <Input
+                                type="date"
+                                value={ts.orderDate ? ts.orderDate.split("T")[0] : ""}
+                                onChange={async (e) => {
+                                  const nextOrderDate = e.target.value;
+                                  const nextDeliveryDate =
+                                    ts.supplyDays !== null
+                                      ? nextOrderDate
+                                        ? calculateDeliveryDateFromOrder(nextOrderDate, ts.supplyDays)
+                                        : null
+                                      : undefined;
+                                  updateTaskSupplierLocally(ts.supplierId, {
+                                    orderDate: nextOrderDate || null,
+                                    ...(nextDeliveryDate !== undefined ? { deliveryDate: nextDeliveryDate } : {}),
+                                  });
+                                  await persistTaskSupplierUpdate(
+                                    ts.supplierId,
+                                    {
+                                      orderDate: nextOrderDate || null,
+                                      ...(nextDeliveryDate !== undefined ? { deliveryDate: nextDeliveryDate } : {}),
+                                    },
+                                    "Data di ordinazione aggiornata"
+                                  );
+                                }}
+                              />
+                            </label>
+                            <label className="flex min-w-0 flex-col gap-1">
+                              <span className={v2Label}>Giorni fornitura</span>
+                              <Input
+                                type="number"
+                                min="0"
+                                value={ts.supplyDays ?? ""}
+                                onChange={(e) => {
+                                  updateTaskSupplierLocally(ts.supplierId, {
+                                    supplyDays: parseSupplyDaysValue(e.target.value),
+                                  });
+                                }}
+                                onBlur={async (e) => {
+                                  const nextSupplyDays = parseSupplyDaysValue(e.target.value);
+                                  const currentSupplier =
+                                    taskSuppliers.find((supplier) => supplier.id === ts.id) ?? ts;
+                                  const existingOrderDate = currentSupplier.orderDate?.split("T")[0] || "";
+                                  const existingDeliveryDate = currentSupplier.deliveryDate?.split("T")[0] || "";
+                                  const nextDeliveryDate =
+                                    nextSupplyDays !== null && existingOrderDate
+                                      ? calculateDeliveryDateFromOrder(existingOrderDate, nextSupplyDays)
+                                      : undefined;
+                                  const nextOrderDate =
+                                    nextSupplyDays !== null && !existingOrderDate && existingDeliveryDate
+                                      ? calculateOrderDateFromDelivery(existingDeliveryDate, nextSupplyDays)
+                                      : undefined;
+                                  updateTaskSupplierLocally(ts.supplierId, {
+                                    supplyDays: nextSupplyDays,
+                                    ...(nextDeliveryDate !== undefined ? { deliveryDate: nextDeliveryDate } : {}),
+                                    ...(nextOrderDate !== undefined ? { orderDate: nextOrderDate } : {}),
+                                  });
+                                  await persistTaskSupplierUpdate(
+                                    ts.supplierId,
+                                    {
+                                      supplyDays: nextSupplyDays,
+                                      ...(nextDeliveryDate !== undefined ? { deliveryDate: nextDeliveryDate } : {}),
+                                      ...(nextOrderDate !== undefined ? { orderDate: nextOrderDate } : {}),
+                                    },
+                                    "Giorni di fornitura aggiornati"
+                                  );
+                                }}
+                              />
+                            </label>
+                            <label className="flex min-w-0 flex-col gap-1">
+                              <span className={v2Label}>Data consegna</span>
+                              <Input
+                                type="date"
+                                value={ts.deliveryDate ? ts.deliveryDate.split("T")[0] : ""}
+                                onChange={async (e) => {
+                                  const nextDeliveryDate = e.target.value;
+                                  const nextOrderDate =
+                                    ts.supplyDays !== null
+                                      ? nextDeliveryDate
+                                        ? calculateOrderDateFromDelivery(nextDeliveryDate, ts.supplyDays)
+                                        : null
+                                      : undefined;
+                                  updateTaskSupplierLocally(ts.supplierId, {
+                                    deliveryDate: nextDeliveryDate || null,
+                                    ...(nextOrderDate !== undefined ? { orderDate: nextOrderDate } : {}),
+                                  });
+                                  await persistTaskSupplierUpdate(
+                                    ts.supplierId,
+                                    {
+                                      deliveryDate: nextDeliveryDate || null,
+                                      ...(nextOrderDate !== undefined ? { orderDate: nextOrderDate } : {}),
+                                    },
+                                    "Data di consegna aggiornata"
+                                  );
+                                }}
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      ))}
+                    <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_4.5rem_minmax(0,1fr)_auto] items-end gap-2 border-t border-dashed border-[hsl(var(--control-border))] pt-2">
+                      <label className="flex min-w-0 flex-col gap-1">
+                        <span className={v2Label}>Fornitore</span>
+                        <Select value={newSupplier} onValueChange={setNewSupplier}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Seleziona fornitore" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Array.isArray(suppliers) &&
+                              suppliers
+                                .filter((supplier) => !taskSuppliers.some((ts) => ts.supplierId === supplier.id))
+                                .map((supplier) => (
+                                  <SelectItem key={supplier.id} value={supplier.id.toString()}>
+                                    {supplier.short_name || supplier.name}
+                                  </SelectItem>
+                                ))}
+                          </SelectContent>
+                        </Select>
+                      </label>
+                      <label className="flex min-w-0 flex-col gap-1">
+                        <span className={v2Label}>Ordinazione</span>
+                        <Input
+                          ref={newOrderDateInputRef}
+                          type="date"
+                          value={newOrderDate}
+                          onChange={(e) => {
+                            const nextOrderDate = e.target.value;
+                            setNewOrderDate(nextOrderDate);
+                            if (!nextOrderDate && newSupplyDays) {
+                              setNewDeliveryDate("");
+                              return;
+                            }
+                            const calculatedDeliveryDate = calculateDeliveryDateFromOrder(nextOrderDate, newSupplyDays);
+                            if (calculatedDeliveryDate) setNewDeliveryDate(calculatedDeliveryDate);
+                          }}
+                        />
+                      </label>
+                      <label className="flex min-w-0 flex-col gap-1">
+                        <span className={v2Label}>Giorni</span>
+                        <Input
+                          type="number"
+                          min="0"
+                          value={newSupplyDays}
+                          onChange={(e) => {
+                            const nextSupplyDays = e.target.value;
+                            setNewSupplyDays(nextSupplyDays);
+                            if (!nextSupplyDays) return;
+                            const calculatedDeliveryDate = newOrderDate
+                              ? calculateDeliveryDateFromOrder(newOrderDate, nextSupplyDays)
+                              : null;
+                            const calculatedOrderDate =
+                              !newOrderDate && newDeliveryDate
+                                ? calculateOrderDateFromDelivery(newDeliveryDate, nextSupplyDays)
+                                : null;
+                            if (calculatedDeliveryDate) setNewDeliveryDate(calculatedDeliveryDate);
+                            if (calculatedOrderDate) setNewOrderDate(calculatedOrderDate);
+                          }}
+                        />
+                      </label>
+                      <label className="flex min-w-0 flex-col gap-1">
+                        <span className={v2Label}>Fornitura</span>
+                        <Input
+                          ref={newDeliveryDateInputRef}
+                          type="date"
+                          value={newDeliveryDate}
+                          onChange={(e) => {
+                            const nextDeliveryDate = e.target.value;
+                            setNewDeliveryDate(nextDeliveryDate);
+                            if (!nextDeliveryDate && newSupplyDays) {
+                              setNewOrderDate("");
+                              return;
+                            }
+                            const calculatedOrderDate = calculateOrderDateFromDelivery(nextDeliveryDate, newSupplyDays);
+                            if (calculatedOrderDate) setNewOrderDate(calculatedOrderDate);
+                          }}
+                        />
+                      </label>
+                      <V2Button
+                        type="button"
+                        variant="secondary"
+                        onClick={handleAddSupplier}
+                        disabled={!newSupplier}
+                        icon={<Plus className="h-4 w-4" aria-hidden />}
+                      >
+                        Aggiungi
+                      </V2Button>
+                    </div>
+                  </div>
+                </SheetPanelV2>
+
+                <SheetPanelV2
+                  title="Storico progetto"
+                  aside={`${historyEntries.length} ${historyEntries.length === 1 ? "evento" : "eventi"}`}
+                  fill
+                >
+                  <ProjectHistoryListV2 entries={historyEntries} loading={sheetDataLoading} />
+                </SheetPanelV2>
+              </div>
+
+              {/* Colonna 3: info cliente e cantiere, collaboratori, documenti */}
+              <div className="flex min-h-0 min-w-0 flex-col gap-3">
+                <SheetPanelV2>
+                  <div className="grid min-w-0 grid-cols-2 gap-4">
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <span className={cn(v2Label, "flex items-center gap-2")}>
+                        <User className="h-4 w-4" aria-hidden />
+                        Info cliente
+                      </span>
+                      {selectedClient ? (
+                        <>
+                          <span className="font-semibold [overflow-wrap:anywhere]">{clientName}</span>
+                          <span className="flex items-start gap-2 [overflow-wrap:anywhere]">
+                            <MapPin className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-label="Indirizzo" />
+                            {clientAddress || <span className="text-muted-foreground">Non disponibile</span>}
+                          </span>
+                          <span className="flex items-start gap-2 [overflow-wrap:anywhere]">
+                            <Phone className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-label="Telefono" />
+                            {contactPhone ? (
+                              <a href={`tel:${contactPhone}`} className="hover:underline">
+                                {contactPhone}
+                              </a>
+                            ) : (
+                              <span className="text-muted-foreground">Non disponibile</span>
+                            )}
+                          </span>
+                          <span className="flex items-start gap-2 [overflow-wrap:anywhere]">
+                            <Mail className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-label="Email" />
+                            {contactEmail ? (
+                              <a href={`mailto:${contactEmail}`} className="hover:underline">
+                                {contactEmail}
+                              </a>
+                            ) : (
+                              <span className="text-muted-foreground">Non disponibile</span>
+                            )}
+                          </span>
+                          {domain && selectedClient.id ? (
+                            <Link
+                              href={`/sites/${domain}/clients/${selectedClient.id}`}
+                              className="text-[length:var(--v2-fs-control)] font-medium text-[var(--v2-accent)] hover:underline"
+                            >
+                              Apri scheda cliente
+                            </Link>
+                          ) : null}
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">Nessun cliente selezionato</span>
+                      )}
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <span className={cn(v2Label, "flex items-center gap-2")}>
+                        <Info className="h-4 w-4" aria-hidden />
+                        Info Cantiere
+                      </span>
+                      <label className="flex min-w-0 items-center gap-2">
+                        <Phone className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                        <span className="sr-only">Telefono</span>
+                        <Input
+                          id="kanban-site-contact-phone"
+                          type="tel"
+                          value={siteContactPhone}
+                          onChange={(event) => updateSiteContact(siteContactName, event.target.value)}
+                          placeholder="Telefono cantiere"
+                          disabled={isSubmitting}
+                          className="h-9"
+                        />
+                      </label>
+                      <label className="flex min-w-0 items-center gap-2">
+                        <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                        <span className="sr-only">Via</span>
+                        <Input
+                          id="kanban-site-address-street"
+                          value={siteAddressStreet}
+                          onChange={(event) => updateSiteAddress(event.target.value, siteAddressTown)}
+                          placeholder="Via / strada"
+                          disabled={isSubmitting}
+                          className="h-9"
+                        />
+                      </label>
+                      <label className="flex min-w-0 items-center gap-2">
+                        <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                        <span className="sr-only">Paese</span>
+                        <Input
+                          id="kanban-site-address-town"
+                          value={siteAddressTown}
+                          onChange={(event) => updateSiteAddress(siteAddressStreet, event.target.value)}
+                          placeholder="Paese"
+                          disabled={isSubmitting}
+                          className="h-9"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </SheetPanelV2>
+
+                <SheetPanelV2 title="Collaboratori" aside={`${formatHours(totalHours)} registrate`}>
+                  {involvedCollaborators.length > 0 ? (
+                    <ul className="flex max-h-[9.5rem] flex-col overflow-y-auto">
+                      {involvedCollaborators.map((collaborator) => (
+                        <li key={collaborator.key}>
+                          <button
+                            type="button"
+                            title={`Apri ${collaborator.name}`}
+                            onClick={() => setSelectedCollaborator(collaborator)}
+                            className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-control)] px-1 py-1.5 text-left hover:bg-[var(--v2-row-hover)]"
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <Avatar className="h-7 w-7" title={collaborator.name}>
+                                <AvatarImage src={collaborator.picture || undefined} alt={collaborator.name} />
+                                <AvatarFallback
+                                  className="text-[length:var(--v2-fs-secondary)] font-semibold"
+                                  style={{
+                                    backgroundColor: collaborator.color || getAvatarColor(collaborator.key),
+                                    color: "#fff",
+                                  }}
+                                >
+                                  {collaborator.initials}
+                                </AvatarFallback>
+                              </Avatar>
+                              <span className="truncate text-[length:var(--v2-fs-control)]">{collaborator.name}</span>
+                            </span>
+                            <b className="shrink-0 font-semibold">{formatHours(collaborator.hours)}</b>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-muted-foreground">Nessuna ora registrata sul progetto.</p>
+                  )}
+                </SheetPanelV2>
+
+                <SheetPanelV2
+                  title="Documenti progetto"
+                  fill
+                  actions={
+                    <>
+                      {domain && taskId ? (
+                        <GenerateDocumentMenuV2
+                          domain={domain}
+                          taskId={taskId}
+                          clientId={selectedClient?.id ?? null}
+                        />
+                      ) : null}
+                      {isOfferTask ? (
+                        <V2Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={handleDownloadPdf}
+                          disabled={!siteId || !taskId || isDownloadingPdf}
+                          icon={
+                            isDownloadingPdf ? (
+                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                            ) : (
+                              <Download className="h-4 w-4" aria-hidden />
+                            )
+                          }
+                        >
+                          PDF offerta
+                        </V2Button>
+                      ) : null}
+                    </>
+                  }
+                >
+                  {siteId && taskId ? (
+                    <ProjectDocuments projectId={taskId} siteId={siteId} initialFiles={projectFiles} />
+                  ) : (
+                    <p className="text-muted-foreground">
+                      {isCreate
+                        ? "I documenti saranno disponibili dopo il primo salvataggio."
+                        : "Caricamento documenti disponibile appena il contesto sito e pronto."}
+                    </p>
+                  )}
+                </SheetPanelV2>
+              </div>
+            </div>
+          </form>
+        </Form>
+
+        <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Conferma Eliminazione</AlertDialogTitle>
+              <AlertDialogDescription>
+                Sei sicuro di voler eliminare il task <strong>{resource.unique_code}</strong>?
+                <br />
+                Questa azione non può essere annullata.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting}>Annulla</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDeleteTask}
+                disabled={isDeleting}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {isDeleting ? "Eliminando..." : "Elimina"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        <Dialog
+          open={Boolean(selectedCollaborator)}
+          onOpenChange={(open) => {
+            if (!open) setSelectedCollaborator(null);
+          }}
+        >
+          <DialogContent className="sm:max-w-xs">
+            <DialogHeader>
+              <DialogTitle>Collaboratore</DialogTitle>
+              <DialogDescription>Dettaglio rapido dalla scheda progetto</DialogDescription>
+            </DialogHeader>
+            {selectedCollaborator && (
+              <div className="flex flex-col items-center gap-3 py-2">
+                <Avatar className="h-24 w-24">
+                  <AvatarImage src={selectedCollaborator.picture || undefined} alt={selectedCollaborator.name} />
+                  <AvatarFallback
+                    className="text-xl font-semibold"
+                    style={{
+                      backgroundColor:
+                        selectedCollaborator.color || getAvatarColor(selectedCollaborator.key),
+                      color: "#fff",
+                    }}
+                  >
+                    {selectedCollaborator.initials}
+                  </AvatarFallback>
+                </Avatar>
+                <p className="text-center font-medium">{selectedCollaborator.name}</p>
+                <p className="text-muted-foreground">
+                  Ore registrate: {formatHours(selectedCollaborator.hours)}
+                  {selectedCollaborator.entries > 0 ? ` (${selectedCollaborator.entries} registrazioni)` : ""}
+                </p>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      </>
+    );
   }
 
   return (

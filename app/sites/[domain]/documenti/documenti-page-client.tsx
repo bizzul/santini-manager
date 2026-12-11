@@ -32,6 +32,7 @@ import { DocumentReviewForm } from "./document-review-form";
 import { OffertaWizard } from "./offerta-wizard";
 import {
   DocumentCreateForm,
+  destinatarioFromCliente,
   type ClienteOption,
   type FornitoreOption,
   type OffertaOption,
@@ -104,7 +105,17 @@ export interface DocumentoListItem {
   righe_documento: RigaDb[] | null;
 }
 
+/** Generatore aperto dalla scheda progetto (UI v2) con progetto e cliente già scelti. */
+export interface ProjectDocumentPrefill {
+  tipoDocumento: DocumentTypeId;
+  taskId: number;
+  unique_code: string;
+  name: string;
+  clientId: number | null;
+}
+
 interface DocumentiPageClientProps {
+  projectPrefill?: ProjectDocumentPrefill | null;
   domain: string;
   siteId: string;
   templatesByType: Record<DocumentTypeId, DocumentTemplate>;
@@ -171,6 +182,7 @@ function dbToDocumentoArricchito(doc: DocumentoListItem): DocumentoArricchito {
 }
 
 export function DocumentiPageClient({
+  projectPrefill = null,
   domain,
   siteId,
   templatesByType,
@@ -194,6 +206,37 @@ export function DocumentiPageClient({
   const [documentiList, setDocumentiList] = useState(documenti);
   const [voicePrefill, setVoicePrefill] =
     useState<VoiceDocumentPrefill | null>(null);
+  const [projectInitial, setProjectInitial] = useState<{
+    tipoDocumento: DocumentTypeId;
+    destinatario?: DestinatarioInput;
+    oggetto: string;
+    taskId: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!projectPrefill) return;
+    const client = projectPrefill.clientId
+      ? clients.find((c) => c.id === projectPrefill.clientId)
+      : undefined;
+    const label = getTipoDocumentoLabel(projectPrefill.tipoDocumento);
+    const oggetto = [
+      `${label} N°: ${projectPrefill.unique_code}`,
+      projectPrefill.name && projectPrefill.name !== projectPrefill.unique_code
+        ? projectPrefill.name
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" - ");
+    setProjectInitial({
+      tipoDocumento: projectPrefill.tipoDocumento,
+      destinatario: client ? destinatarioFromCliente(client) : undefined,
+      oggetto,
+      taskId: projectPrefill.taskId,
+    });
+    setStep("create");
+    // Solo all'apertura dalla scheda progetto.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectPrefill]);
 
   useEffect(() => {
     setDocumentiList(documenti);
@@ -380,7 +423,21 @@ export function DocumentiPageClient({
               storico, dove il testo libero e' il punto di partenza. Senza
               prefill si passa dal wizard, che costruisce prima la struttura
               e porta la nota vocale al passo 3. */}
-          {!voicePrefill ? (
+          {projectInitial ? (
+            <DocumentCreateForm
+              domain={domain}
+              siteId={siteId}
+              clients={clients}
+              suppliers={suppliers}
+              offers={offers}
+              initialValues={projectInitial}
+              onGenerated={handleGenerated}
+              onCancel={() => {
+                setProjectInitial(null);
+                setStep("list");
+              }}
+            />
+          ) : !voicePrefill ? (
             <OffertaWizard
               domain={domain}
               siteId={siteId}

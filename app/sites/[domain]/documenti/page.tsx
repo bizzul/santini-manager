@@ -7,14 +7,23 @@ import { fetchSiteDocumenti } from "@/lib/documenti/fetch-site-documenti";
 import {
   DocumentiPageClient,
   type DocumentoListItem,
+  type ProjectDocumentPrefill,
 } from "./documenti-page-client";
+import { DOCUMENT_TYPE_IDS, type DocumentTypeId } from "@/lib/documenti/document-types";
+
+function isDocumentTypeId(value: string): value is DocumentTypeId {
+  return (DOCUMENT_TYPE_IDS as readonly string[]).includes(value);
+}
 
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ domain: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { domain } = await params;
+  const query = (await searchParams) ?? {};
 
   const userContext = await getUserContext();
   if (!userContext?.user) {
@@ -78,8 +87,34 @@ export default async function Page({
     };
   });
 
+  // Generatore aperto dalla scheda progetto (UI v2): ?genera=TIPO&progetto=ID&cliente=ID
+  const generaParam = typeof query.genera === "string" ? query.genera : null;
+  const progettoParam = typeof query.progetto === "string" ? Number(query.progetto) : NaN;
+  const clienteParam = typeof query.cliente === "string" ? Number(query.cliente) : NaN;
+  let projectPrefill: ProjectDocumentPrefill | null = null;
+  if (generaParam && isDocumentTypeId(generaParam) && Number.isFinite(progettoParam)) {
+    const { data: project } = await supabase
+      .from("Task")
+      .select("id, unique_code, name, clientId")
+      .eq("site_id", siteId)
+      .eq("id", progettoParam)
+      .maybeSingle();
+    if (project) {
+      projectPrefill = {
+        tipoDocumento: generaParam,
+        taskId: project.id as number,
+        unique_code: (project.unique_code as string | null) ?? "",
+        name: (project.name as string | null) ?? "",
+        clientId: Number.isFinite(clienteParam)
+          ? clienteParam
+          : ((project.clientId as number | null) ?? null),
+      };
+    }
+  }
+
   return (
     <DocumentiPageClient
+      projectPrefill={projectPrefill}
       domain={domain}
       siteId={siteId}
       templatesByType={templatesByType}

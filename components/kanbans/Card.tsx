@@ -98,6 +98,7 @@ import {
 } from "./card-display-config";
 import { formatHours } from "@/lib/project-consuntivo";
 import { getKanbanCardDate } from "@/lib/kanban-card-date";
+import { useUiV2 } from "@/components/site-ui-version";
 
 type Supplier = {
   id: number;
@@ -144,6 +145,7 @@ function Card({
   cardFieldConfig?: CardFieldConfig;
 }) {
   const router = useRouter();
+  const uiV2 = useUiV2();
   const t = useT();
   const { userContext } = useUserContext();
   const shouldPersistVisualPreferences =
@@ -1437,11 +1439,15 @@ function Card({
 
       <Dialog open={showModal} onOpenChange={(open) => setShowModal(open)}>
         <DialogContent
-          className="w-[95vw] max-w-[1040px] sm:max-w-[1040px] max-h-[90%] min-w-0 overflow-x-hidden overflow-y-auto !bg-background dark:!bg-muted"
+          className={
+            uiV2
+              ? "v2-project-sheet-dialog !bg-background"
+              : "w-[95vw] max-w-[1040px] sm:max-w-[1040px] max-h-[90%] min-w-0 overflow-x-hidden overflow-y-auto !bg-background dark:!bg-muted"
+          }
           onPointerDown={(event) => event.stopPropagation()}
           onMouseDown={(event) => event.stopPropagation()}
         >
-          <DialogHeader className="pr-10">
+          <DialogHeader className={uiV2 ? "sr-only" : "pr-10"}>
             <div className="flex items-center justify-between gap-3">
               <DialogTitle>Modifica {data.unique_code}</DialogTitle>
               <ManagerGuideButton
@@ -1468,6 +1474,7 @@ function Card({
             history={history}
             domain={domain}
             onTaskUpdated={onTaskDeleted}
+            layoutV2={uiV2}
           />
         </DialogContent>
       </Dialog>

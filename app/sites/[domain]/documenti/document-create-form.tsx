@@ -141,6 +141,20 @@ function clientAca(c: ClienteOption): string {
   return "";
 }
 
+/** Destinatario precompilato da un cliente (generatore aperto dalla scheda progetto). */
+export function destinatarioFromCliente(c: ClienteOption): DestinatarioInput {
+  return {
+    tipo: "cliente",
+    entityId: c.id,
+    ragioneSociale: clientDisplayName(c),
+    aca: clientAca(c) || null,
+    via: c.address ?? null,
+    cap: c.zipCode != null ? String(c.zipCode) : null,
+    citta: c.city ?? null,
+    email: c.email ?? null,
+  };
+}
+
 export function DocumentCreateForm({
   domain,
   siteId,
@@ -285,8 +299,11 @@ export function DocumentCreateForm({
     email: email.trim() || null,
   });
 
+  // Progetto fissato da chi apre il generatore (scheda progetto UI v2): resta
+  // collegato anche per i tipi senza scelta dell'offerta (es. Conferma d'ordine).
+  const fixedTaskId = initialValues?.taskId ?? null;
   const taskIdCorrente = () =>
-    selectedOfferId && showOfferPicker ? Number(selectedOfferId) : null;
+    selectedOfferId && showOfferPicker ? Number(selectedOfferId) : fixedTaskId;
 
   const handleNext = () => {
     if (!oggetto.trim() || !ragioneSociale.trim()) {
@@ -345,7 +362,7 @@ export function DocumentCreateForm({
           taskId:
             selectedOfferId && showOfferPicker
               ? Number(selectedOfferId)
-              : null,
+              : fixedTaskId,
           offertaCodice:
             selectedOfferId && showOfferPicker
               ? offers.find((o) => o.id === Number(selectedOfferId))
@@ -393,7 +410,7 @@ export function DocumentCreateForm({
 
       setGenerateErrors([]);
       const taskId =
-        selectedOfferId && showOfferPicker ? Number(selectedOfferId) : null;
+        selectedOfferId && showOfferPicker ? Number(selectedOfferId) : fixedTaskId;
       onGenerated(result.documento, testo.trim(), taskId);
     } catch (error) {
       showGenerateErrors(errorsFromFetchFailure(error));

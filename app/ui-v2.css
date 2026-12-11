@@ -404,3 +404,51 @@ html[data-ui="v2"] .fdm-v2-footer-link {
   font-size: 14px;
   font-weight: 500;
 }
+
+/* --------------------------------------------------------------------------
+   8. Scheda progetto in una schermata (lotto 1, mockup 07). La finestra occupa
+      quasi tutto lo schermo; a 1440 × 900 il contenuto non scorre, sotto
+      1280 × 800 scorre la finestra.
+   -------------------------------------------------------------------------- */
+html[data-ui="v2"] .v2-project-sheet-dialog {
+  display: flex;
+  flex-direction: column;
+  width: calc(100vw - 32px);
+  max-width: 1760px;
+  height: calc(100vh - 32px);
+  max-height: calc(100vh - 32px);
+  min-width: 0;
+  padding: 16px 20px;
+  overflow: hidden;
+  gap: 0;
+}
+@media (max-width: 1279px), (max-height: 799px) {
+  html[data-ui="v2"] .v2-project-sheet-dialog {
+    overflow-y: auto;
+  }
+  html[data-ui="v2"] .v2-project-sheet-dialog .v2-project-sheet {
+    height: auto;
+  }
+  html[data-ui="v2"] .v2-project-sheet-dialog .v2-project-sheet-body {
+    flex: none;
+  }
+}
+html[data-ui="v2"] .v2-project-sheet label,
+html[data-ui="v2"] .v2-project-sheet input,
+html[data-ui="v2"] .v2-project-sheet button,
+html[data-ui="v2"] .v2-project-sheet textarea {
+  font-size: var(--v2-fs-control);
+}
+/* Sottocategoria e nomi lunghi: a capo, non troncati. */
+html[data-ui="v2"] .v2-sheet-products [role="combobox"],
+html[data-ui="v2"] .v2-sheet-products button[aria-haspopup] {
+  height: auto;
+  min-height: 2.5rem;
+}
+html[data-ui="v2"] .v2-sheet-products [role="combobox"] .truncate,
+html[data-ui="v2"] .v2-sheet-products button[aria-haspopup] .truncate {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
