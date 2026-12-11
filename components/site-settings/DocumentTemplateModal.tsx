@@ -111,6 +111,9 @@ export default function DocumentTemplateModal({
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [structurePreview, setStructurePreview] =
     useState<TemplateStructureMap | null>(null);
+  // UI v2 dello spazio (letto dall'API): solo allora si mostrano telefono,
+  // e-mail e sito, usati dall'impaginazione PDF v2.
+  const [showContactFields, setShowContactFields] = useState(false);
 
   useEffect(() => {
     if (open) loadConfig();
@@ -133,6 +136,7 @@ export default function DocumentTemplateModal({
         setCondizioniText((cfg.condizioniDefault ?? []).join("\n"));
         setLogoUrl(cfg.logoUrl ?? data.logoUrl ?? null);
         setStructurePreview(cfg.structureMap ?? null);
+        setShowContactFields(data.uiV2Enabled === true);
       }
     } catch {
       toast.error("Errore nel caricamento del template");
@@ -684,6 +688,51 @@ export default function DocumentTemplateModal({
                   />
                 </div>
               </div>
+              {showContactFields ? (
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="mittente-telefono">Telefono</Label>
+                    <Input
+                      id="mittente-telefono"
+                      type="tel"
+                      value={m.telefono ?? ""}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          mittente: { ...m, telefono: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="mittente-email">E-mail</Label>
+                    <Input
+                      id="mittente-email"
+                      type="email"
+                      value={m.email ?? ""}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          mittente: { ...m, email: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="mittente-sito">Sito web</Label>
+                    <Input
+                      id="mittente-sito"
+                      value={m.sito ?? ""}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          mittente: { ...m, sito: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              ) : null}
               <div className="space-y-2">
                 <Label>Banca</Label>
                 <Input

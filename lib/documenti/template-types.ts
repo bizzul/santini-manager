@@ -28,6 +28,35 @@ export interface MittenteTemplate {
   cap: string;
   citta: string;
   iva: string;
+  /**
+   * Facoltativi (lotto 2, impaginazione v2): testata e piede del PDF v2.
+   * Chiavi esatte in `document_template_config.mittente`. Se mancano, la
+   * riga non si stampa. Il renderer attuale non li usa.
+   */
+  telefono?: string;
+  email?: string;
+  sito?: string;
+}
+
+/** Testo facoltativo del template: stringa senza spazi ai lati, oppure assente. */
+function optionalTemplateText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+/** Solo le chiavi presenti: un template senza questi campi resta identico. */
+export function optionalMittenteContacts(
+  mittente: Partial<MittenteTemplate> | null | undefined,
+): Pick<MittenteTemplate, "telefono" | "email" | "sito"> {
+  const out: Pick<MittenteTemplate, "telefono" | "email" | "sito"> = {};
+  const telefono = optionalTemplateText(mittente?.telefono);
+  const email = optionalTemplateText(mittente?.email);
+  const sito = optionalTemplateText(mittente?.sito);
+  if (telefono) out.telefono = telefono;
+  if (email) out.email = email;
+  if (sito) out.sito = sito;
+  return out;
 }
 
 export interface BancaTemplate {
@@ -163,6 +192,7 @@ export function mergeDocumentTemplate(
       cap: cfg.mittente?.cap ?? base.mittente.cap,
       citta: cfg.mittente?.citta ?? base.mittente.citta,
       iva: cfg.mittente?.iva ?? base.mittente.iva,
+      ...optionalMittenteContacts(cfg.mittente),
     },
     banca: {
       nome: cfg.banca?.nome ?? base.banca.nome,
