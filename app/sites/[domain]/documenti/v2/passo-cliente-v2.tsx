@@ -4,7 +4,13 @@ import type { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchSelect } from "@/components/ui/search-select";
-import { Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { V2Button } from "@/components/table/v2";
 import type { DocumentTypeConfig } from "@/lib/documenti/document-types";
 import {
@@ -17,6 +23,7 @@ import {
   draftWithFornitore,
   missingForStep1,
   salutationPreview,
+  tipiDocumentoV2,
   type DestinatarioModeV2,
   type GeneratoreDraftV2,
 } from "@/lib/documenti/generatore-v2";
@@ -64,6 +71,68 @@ function Segmented<T extends string>({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+const SEG_ON =
+  "min-h-[38px] shrink-0 whitespace-nowrap rounded-[7px] bg-primary px-3.5 text-[length:var(--v2-fs-control)] font-semibold text-primary-foreground";
+const SEG_OFF =
+  "min-h-[38px] shrink-0 whitespace-nowrap rounded-[7px] px-3.5 text-[length:var(--v2-fs-control)] font-medium text-muted-foreground hover:text-foreground";
+
+/**
+ * Tipo di documento su una riga: i cinque tipi principali, gli altri nel
+ * menù «Altro ▾» (che mostra il tipo scelto quando è uno di quelli).
+ */
+function TipoDocumento({
+  types,
+  value,
+  onChange,
+}: {
+  types: Array<{ id: string; label: string }>;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const { primari, altri } = tipiDocumentoV2(types);
+  const altroScelto = altri.find((t) => t.id === value);
+  return (
+    <div
+      role="group"
+      aria-label="Tipo di documento"
+      className="flex max-w-full flex-nowrap gap-0.5 overflow-x-auto rounded-[10px] border border-[hsl(var(--control-border))] bg-[color:var(--v2-field-bg)] p-[3px]"
+    >
+      {primari.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-pressed={o.id === value}
+          onClick={() => onChange(o.id)}
+          className={o.id === value ? SEG_ON : SEG_OFF}
+        >
+          {o.label}
+        </button>
+      ))}
+      {altri.length ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-pressed={Boolean(altroScelto)}
+              className={`inline-flex items-center gap-1 ${altroScelto ? SEG_ON : SEG_OFF}`}
+            >
+              {altroScelto ? altroScelto.label : "Altro"}
+              <ChevronDown className="h-4 w-4" aria-hidden />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {altri.map((o) => (
+              <DropdownMenuItem key={o.id} onSelect={() => onChange(o.id)}>
+                {o.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
     </div>
   );
 }
@@ -151,9 +220,8 @@ export function PassoClienteV2({
       <GenPanelV2>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[length:var(--v2-fs-secondary)] font-medium text-muted-foreground">Tipo di documento</span>
-          <Segmented
-            label="Tipo di documento"
-            options={documentTypes.map((t) => ({ id: t.id as string, label: t.label }))}
+          <TipoDocumento
+            types={documentTypes.map((t) => ({ id: t.id as string, label: t.label }))}
             value={draft.tipoDocumento}
             onChange={(tipo) => set({ tipoDocumento: tipo })}
           />

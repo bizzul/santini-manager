@@ -1,3 +1,4 @@
+import { getVisibleDocumentTypes } from "@/lib/documenti/document-types";
 import {
   draftToBozza,
   draftWithCliente,
@@ -5,6 +6,7 @@ import {
   missingForStep1,
   creaNuovoProgetto,
   draftDaDocumento,
+  tipiDocumentoV2,
   newOfferHref,
   progettoHint,
   clientSummaryLines,
@@ -171,6 +173,31 @@ describe("generatore v2: strada unica della nuova offerta (L2-6)", () => {
       .toMatchObject({ destMode: "fornitore", entityId: 3 });
     expect(draftDaDocumento({ tipoDocumento: "OFFERTA", destinatario: { ragioneSociale: "A mano" } }, { taskId: null }))
       .toMatchObject({ destMode: "manuale", entityId: null, ragioneSociale: "A mano" });
+  });
+
+  it("tipo di documento: cinque in prima fila, gli altri in «Altro»", () => {
+    const tipi = getVisibleDocumentTypes({ uiV2: true });
+    const { primari, altri } = tipiDocumentoV2(tipi);
+    expect(primari.map((t) => t.label)).toEqual([
+      "Offerta",
+      "Conferma d'ordine",
+      "Fattura d'acconto",
+      "Fattura finale",
+      "Fattura",
+    ]);
+    expect(altri.map((t) => t.label)).toEqual([
+      "Preventivo",
+      "Lettera ufficiale",
+      "Risposta a comunicazione",
+      "Sollecito di pagamento",
+      "Comunicazione / circolare",
+    ]);
+    // Senza UI v2 le fatture d'acconto e finali non ci sono: la prima fila si accorcia.
+    expect(tipiDocumentoV2(getVisibleDocumentTypes({ uiV2: false })).primari.map((t) => t.id)).toEqual([
+      "OFFERTA",
+      "CONFERMA",
+      "FATTURA",
+    ]);
   });
 
   it("link «Nuova offerta»: generatore senza progetto, cliente se c'è", () => {

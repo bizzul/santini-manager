@@ -146,6 +146,16 @@ export type GeneratoreDraftV2 = {
   progettoNato: boolean;
 };
 
+/** Tipi in prima fila nel passo 1 (controllo a schermo dell'11.12.2026). */
+export const TIPI_PRIMA_FILA_V2 = ["OFFERTA", "CONFERMA", "FATTURA_ACCONTO", "FATTURA_FINALE", "FATTURA"] as const;
+
+/** Prima fila nell'ordine fisso, il resto nel menù «Altro» (ordine di oggi). */
+export function tipiDocumentoV2<T extends { id: string }>(tipi: T[]): { primari: T[]; altri: T[] } {
+  const primari = TIPI_PRIMA_FILA_V2.map((id) => tipi.find((t) => t.id === id)).filter((t): t is T => Boolean(t));
+  const altri = tipi.filter((t) => !(TIPI_PRIMA_FILA_V2 as readonly string[]).includes(t.id));
+  return { primari, altri };
+}
+
 export function emptyDraftV2(over: Partial<GeneratoreDraftV2> = {}): GeneratoreDraftV2 {
   return {
     tipoDocumento: "OFFERTA",
