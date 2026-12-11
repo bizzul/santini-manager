@@ -1,6 +1,6 @@
 # UI v2 lotto 1 — modifiche al database (Pacchetto 9)
 
-Stato all'11.12.2026: **file pronti, nulla applicato, nessuna scrittura sul database.**
+Stato all'11.12.2026 (aggiornato con le decisioni di Matteo dello stesso giorno): **file pronti, nulla applicato, nessuna scrittura sul database.**
 Nessuno script è stato eseguito, nemmeno le SELECT di verifica: le query sono
 scritte per chi le applicherà.
 
@@ -12,8 +12,8 @@ assegnazione per spazio → 3.
 | 1 | `File.category` | `supabase/migrations/20261211120000_file_category.sql` + `supabase/rollback/20261211120000_file_category_rollback.sql` | migration additiva | no |
 | 2 | `column_type = 'done'` | `supabase/migrations/20261211120100_kanbancolumn_column_type_done.sql` + `supabase/rollback/20261211120100_kanbancolumn_column_type_done_rollback.sql` | migration additiva (vincolo allargato) | no |
 | 2b | assegnazione di `done` alle colonne di uno spazio | `supabase/manual/20261211_kanbancolumn_done_assegna_PROPOSTA.sql` | script di dati, separato | no |
-| 3 | `Action.taskId` sulle righe `task_update` e `task_create` | `supabase/manual/20261211_action_taskid_recupero_PROPOSTA.sql` | script di recupero dati (nessuna migration: la colonna esiste) | no |
-| 4 | tipi documento Conferma d'ordine e Acconto | questa nota | solo proposta | — |
+| 3 | `Action.taskId` sulle righe `task_update` e `task_create` | `supabase/manual/20261211_action_taskid_recupero_PROPOSTA.sql` | script di recupero dati (nessuna migration: la colonna esiste); per ora non si usa, vedi decisione | no |
+| 4 | Conferma d'ordine (`CONFERMA` final) e Acconto (`FATTURA_ACCONTO` + `documenti_incassi`) | questa nota; `lib/ui-v2/project-progress.ts` | proposta; nessuna migration | — |
 
 Nomi verificati nel codice (`supabase/migrations/20260709120000_baseline.sql` e
 migration successive): `public."File"`, `public."KanbanColumn".column_type` con
@@ -66,53 +66,79 @@ altre hanno anche `taskId`. Nessuna modifica di schema: la colonna c'è già.
   id in una tabella di appoggio, aggiorna solo le righe con `data.task` numerico
   e una card dello stesso spazio, e ha il rollback.
 
-**Effetti da decidere prima** (per questo non ho cambiato il codice che scrive):
+**Decisione di Matteo (11.12.2026): per ora NON si scrive `taskId` su
+`task_update` e `task_create`.** Lo storico v2 legge già `data.task` e
+l'interfaccia attuale resta com'è. Lo script di recupero resta una proposta,
+non eseguita.
+
+Motivi, per quando se ne riparlerà:
 1. Lo storico della finestra di modifica attuale (`GET /api/tasks/[taskId]/history`,
-   filtro su `taskId`) comincerebbe a mostrare anche queste righe: l'interfaccia
-   senza v2 cambierebbe, contro il vincolo 3.
+   filtro su `taskId`) comincerebbe a mostrare anche queste righe.
 2. Con `ON DELETE CASCADE`, cancellando una card si cancellerebbero anche le sue
    righe `task_update` e `task_create` (oggi restano orfane).
 
-Punti di scrittura da adeguare, una riga ciascuno (aggiungere `taskId: <id>`):
+Punti in cui si scrivono oggi le due azioni (da adeguare solo se la decisione cambia):
 
-| File | Riga | Tipo |
-|---|---|---|
-| `app/sites/[domain]/projects/actions/create-item.action.ts` | 209 | `task_create` |
-| `app/sites/[domain]/projects/actions/create-batch.action.ts` | 258 | `task_create` |
-| `app/sites/[domain]/kanban/actions/create-item.action.ts` | 138 | `task_create` |
-| `app/api/kanban/tasks/create/route.ts` | 531 | `task_create` |
-| `app/sites/[domain]/projects/actions/edit-item.action.ts` | 169 | `task_update` |
-| `app/sites/[domain]/projects/actions/archived-item-action.ts` | 29 | `task_update` |
-| `app/sites/[domain]/projects/actions/bulk-unarchive.action.ts` | 39 | `task_update` |
-| `app/sites/[domain]/kanban/actions/archived-item-action.ts` | 61 | `task_update` |
+| File | Tipo |
+|---|---|
+| `app/sites/[domain]/projects/actions/create-item.action.ts` | `task_create` |
+| `app/sites/[domain]/projects/actions/create-batch.action.ts` | `task_create` |
+| `app/sites/[domain]/kanban/actions/create-item.action.ts` | `task_create` |
+| `app/sites/[domain]/projects/actions/edit-item.action.ts` | `task_update` |
+| `app/sites/[domain]/projects/actions/archived-item-action.ts` | `task_update` |
+| `app/sites/[domain]/projects/actions/bulk-unarchive.action.ts` | `task_update` |
+| `app/sites/[domain]/kanban/actions/archived-item-action.ts` | `task_update` |
 
-Difetto trovato: `app/api/kanban/tasks/create/route.ts:540` scrive `task_id`, una
-colonna che `Action` non ha nelle migration (la colonna è `"taskId"`). Se in
-produzione non esiste, l'inserimento dell'azione fallisce e l'errore finisce solo
-nel log (la card viene creata lo stesso). Da verificare con una SELECT e
-correggere insieme al resto.
+Eccezione già fatta (decisione di Matteo, punto 2): `POST /api/kanban/tasks/create`
+scriveva `task_id`, una colonna che `Action` non ha, e l'azione non veniva salvata.
+Ora scrive `taskId` (`lib/kanban/task-create-action.ts`, con test); un errore di
+questa scrittura non fa mai fallire la creazione della card. Effetto: le card
+create da quella rotta hanno di nuovo la riga "ha creato la task" nello storico,
+anche nella finestra attuale.
 
-## 4. Tipi di documento: Conferma d'ordine e Acconto (solo proposta)
+## 4. Conferma d'ordine e Acconto (proposta aggiornata dopo le decisioni dell'11.12.2026)
 
-Stato di oggi:
-- `documenti.tipo_documento` è testo libero (nessun vincolo), con indice.
-- `lib/documenti/document-types.ts` ha già il tipo `CONFERMA` ("Conferma
-  d'ordine"). La linea di avanzamento v2 lo usa già: con un documento `CONFERMA`
-  collegato alla card il passo è "fatto", con la data del documento.
-- Acconto non ha né un tipo di documento né un dato sulla card: la linea lo
-  mostra "non registrato".
+Nessuna migration scritta o applicata per questo punto. Già fatto nel codice:
+la funzione della linea di avanzamento (`lib/ui-v2/project-progress.ts`) con i suoi test.
 
-Proposta:
-1. **Conferma d'ordine**: nessuna modifica al database. Il passo resta legato al
-   documento `CONFERMA` collegato alla card (`documenti.task_id`), in stato
-   `final`. Se serve la data di firma del cliente diversa dalla data del
-   documento, aggiungere più avanti `documenti.data_firma date` (facoltativa).
-2. **Acconto**: un nuovo tipo `ACCONTO` ("Fattura d'acconto") in
-   `DOCUMENT_TYPES`, commerciale, con righe e numero, senza sconto, e un campo
-   facoltativo `documenti.data_incasso date` per sapere quando è stato pagato.
-   Il passo Acconto della linea diventa: "da fare" senza documento, "in corso"
-   con il documento emesso e non incassato, "fatto" con `data_incasso`.
-   In alternativa, se l'acconto non passa dai documenti del programma, due campi
-   sulla card (`Task.acconto_richiesto numeric`, `Task.acconto_incassato_il date`).
-3. Da decidere con Matteo: quale delle due strade per l'acconto, e se la
-   conferma d'ordine conta solo da `final` o anche in bozza.
+### Conferma d'ordine (deciso)
+
+- Tipo `CONFERMA`, già presente in `lib/documenti/document-types.ts`, collegato al
+  progetto con `documenti.task_id`. Nessuna modifica al database.
+- Linea di avanzamento: **fatto** solo con un documento in stato `final`; **in
+  corso** con una bozza (`draft`, o stato sconosciuto); **non registrato** senza
+  documento. I documenti `cancelled` non contano.
+- La scheda progetto v2 legge ora anche `documenti.status`.
+
+### Acconto (deciso: è un documento, non campi sulla card)
+
+- Nuovo tipo di documento **`FATTURA_ACCONTO`** ("Fattura d'acconto"), allineato
+  ai nomi di `DOCUMENT_TYPES` (`OFFERTA`, `CONFERMA`, `FATTURA`…): commerciale,
+  con righe e numero, senza sconto. Collegato al progetto con `documenti.task_id`.
+  `documenti.tipo_documento` è testo libero, quindi il tipo non richiede
+  migration; va aggiunto a `DocumentTypeId` e `DOCUMENT_TYPES` (non ancora
+  fatto: con la voce nel menù "Genera" il tipo diventerebbe creabile).
+- Incassi in una tabella nuova **`documenti_incassi`**, che oggi **non esiste**
+  (verificato nelle migration del repo). Proposta di struttura, da scrivere come
+  migration solo dopo conferma:
+
+  | Colonna | Tipo | Note |
+  |---|---|---|
+  | `id` | `uuid` default `gen_random_uuid()` | chiave |
+  | `site_id` | `uuid not null` | FK `sites(id)` on delete cascade; RLS con `user_can_access_site(site_id)` come `documenti` |
+  | `documento_id` | `uuid not null` | FK `documenti(id)` on delete cascade |
+  | `data_incasso` | `date not null` | |
+  | `importo_chf` | `numeric` | facoltativo: acconti pagati in più rate |
+  | `note` | `text` | facoltativo |
+  | `created_at` | `timestamptz default now()` | |
+  | `created_by` | `text` | `authId` di chi registra |
+
+  Indice su `documento_id`. Si potrà usare anche per le fatture finali.
+- Linea di avanzamento (già nella funzione): **non registrato** senza
+  `FATTURA_ACCONTO`; **in corso** quando esiste (anche in bozza); **fatto** quando
+  ha almeno un incasso registrato (dettaglio "Incassato gg.mm.aaaa", il primo).
+  Le fatture d'acconto `cancelled` non contano.
+- La funzione riceve gli incassi come `payments` (`documento_id`, `data_incasso`).
+  Finché la tabella non esiste nessuno li passa, quindi l'Acconto arriva al
+  massimo a "in corso". Con la tabella pronta va aggiunta la lettura in
+  `getProjectSheetData` e il passaggio in `editKanbanTask.tsx` (`computeProjectProgress`).
