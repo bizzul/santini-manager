@@ -52,6 +52,30 @@ stato persistito (localStorage) o differenze di configurazione.
 - **Spegnere:** togliere la riga da `.env.local` (o metterla a `0`) e
   riavviare `npm run dev`.
 
+## Flag impaginazione documenti v2 (per spazio)
+
+### Sorgente di verita: `site_settings.documenti_layout_v2_enabled`
+- **Tipo:** boolean JSONB (`true`, `"true"` o `{ "enabled": true }`).
+  Assente = **spento**: PDF con l'impaginazione attuale.
+- **Separato da `ui_v2_enabled`:** il PDF va ai clienti, quindi accendere le
+  schermate v2 non cambia i documenti spediti, e viceversa.
+- **Dove si legge:** `getDocumentiLayoutV2EnabledForSite(siteId)` in
+  `lib/documenti-layout-settings.server.ts` (`React.cache`, qualsiasi errore
+  vale spento). Costanti e parser client-safe in `lib/documenti-layout-settings.ts`.
+
+### Interruttore locale `DOCUMENTI_LAYOUT_V2_FORCE` (server-only)
+- **Tipo:** `"1" | undefined`. Qualsiasi altro valore = nessun effetto.
+- **Scopo:** con `DOCUMENTI_LAYOUT_V2_FORCE=1` l'impaginazione v2 vale accesa
+  per **ogni** spazio, senza leggere `site_settings`. Indipendente da `UI_V2_FORCE`.
+- **Da usare solo in `.env.local`, mai su Vercel.** Nessuna variante `NEXT_PUBLIC_`.
+
+## Funzioni nascoste in codice (`lib/feature-visibility.ts`)
+
+Costanti valide per tutti gli spazi, anche senza UI v2 (decisione dell'11.12.2026):
+`SHOW_AI_ASSISTANTS`, `SHOW_MAGIC_DASHBOARD`, `SHOW_SUPPORT_TICKETS`, oggi tutte
+`false`. Il codice resta; si riaccendono mettendo la costante a `true`.
+`SHOW_SUPPORT_TICKETS = false` prevale su `support_bot_enabled`.
+
 ## Flag supporto tecnico
 
 ### Sorgente di verita: `site_settings.support_bot_enabled`
