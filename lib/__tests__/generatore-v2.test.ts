@@ -4,6 +4,7 @@ import {
   emptyDraftV2,
   missingForStep1,
   creaNuovoProgetto,
+  draftDaDocumento,
   newOfferHref,
   progettoHint,
   clientSummaryLines,
@@ -145,6 +146,31 @@ describe("generatore v2: strada unica della nuova offerta (L2-6)", () => {
     expect(creaNuovoProgetto(nato)).toBe(false);
     expect(draftToBozza(nato).indirizzoLavori).toBe("Via Cantonale 14, 6648 Minusio");
     expect(progettoHint(nato)).toMatch(/si aggiorna a ogni salvataggio/);
+  });
+
+  it("documento salvato → bozza del passo 1 (riapertura dall'elenco)", () => {
+    const draft = draftDaDocumento(
+      {
+        tipoDocumento: "OFFERTA",
+        oggetto: " ZZTEST Residenza ",
+        destinatario: { clienteId: 9, ragioneSociale: "ZZTEST Immobiliare SA", cap: 6600, riferimento: "Arch. M. Prova" },
+      },
+      { taskId: 501, progettoCodice: "26-777-OFF" },
+    );
+    expect(draft).toMatchObject({
+      destMode: "cliente",
+      entityId: 9,
+      cap: "6600",
+      riferimento: "Arch. M. Prova",
+      oggetto: "ZZTEST Residenza",
+      taskId: 501,
+      progettoCodice: "26-777-OFF",
+      progettoNato: false,
+    });
+    expect(draftDaDocumento({ tipoDocumento: "LETTERA_UFFICIALE", destinatario: { fornitoreId: 3 } }, { taskId: null }))
+      .toMatchObject({ destMode: "fornitore", entityId: 3 });
+    expect(draftDaDocumento({ tipoDocumento: "OFFERTA", destinatario: { ragioneSociale: "A mano" } }, { taskId: null }))
+      .toMatchObject({ destMode: "manuale", entityId: null, ragioneSociale: "A mano" });
   });
 
   it("link «Nuova offerta»: generatore senza progetto, cliente se c'è", () => {

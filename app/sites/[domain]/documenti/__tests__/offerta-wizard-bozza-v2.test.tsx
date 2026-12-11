@@ -56,7 +56,10 @@ const CLIENTS = [
   { id: 9, businessName: "ZZTEST Immobiliare SA", address: "Via Stazione 8", zipCode: 6600, city: "Locarno" },
 ];
 
-function renderWizard(initialDraft: Record<string, unknown>) {
+function renderWizard(
+  initialDraft: Record<string, unknown>,
+  documentoEsistente?: React.ComponentProps<typeof OffertaWizard>["documentoEsistente"],
+) {
   return render(
     <OffertaWizard
       domain="zztest"
@@ -68,6 +71,7 @@ function renderWizard(initialDraft: Record<string, unknown>) {
       onCancel={jest.fn()}
       uiV2Enabled
       initialDraft={initialDraft}
+      documentoEsistente={documentoEsistente}
     />,
   );
 }
@@ -153,5 +157,30 @@ describe("generatore v2: «Salva bozza»", () => {
     const { unmount } = renderWizard({ entityId: 9, ragioneSociale: "ZZTEST Immobiliare SA", oggetto: "ZZTEST" });
     unmount();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("documento riaperto dall'elenco: i salvataggi vanno su quel documento e la sua card", async () => {
+    fetchMock.mockImplementation(() => risposta({ documento: { id: "doc-bozza", taskId: 501, offerCreated: false } }));
+    const documento = {
+      tipoDocumento: "OFFERTA",
+      destinatario: { ragioneSociale: "ZZTEST Immobiliare SA", clienteId: 9, isNuovo: false },
+      oggetto: "ZZTEST Residenza Al Lago",
+      righe: [],
+      condizioniPagamento: ["30 % alla conferma d'ordine"],
+    } as never;
+    renderWizard(
+      { entityId: 9, ragioneSociale: "ZZTEST Immobiliare SA", oggetto: "ZZTEST Residenza Al Lago", taskId: 501 },
+      { id: "doc-bozza", taskId: 501, documento },
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Salva bozza" }));
+    });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).toMatchObject({
+      documentoId: "doc-bozza",
+      taskId: 501,
+      stato: "bozza",
+      condizioniPagamento: ["30 % alla conferma d'ordine"],
+    });
   });
 });

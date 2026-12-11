@@ -150,6 +150,11 @@ interface OffertaWizardProps {
   uiV2Enabled?: boolean;
   /** Solo UI v2: bozza iniziale del passo 1 (es. dalla scheda progetto). */
   initialDraft?: Partial<GeneratoreDraftV2>;
+  /**
+   * Solo UI v2: documento già salvato da riaprire («Modifica» di un'offerta in
+   * bozza dall'elenco). I salvataggi aggiornano lui e la sua card.
+   */
+  documentoEsistente?: { id: string; taskId: number | null; documento: DocumentoArricchito };
 }
 
 export function OffertaWizard({
@@ -163,6 +168,7 @@ export function OffertaWizard({
   onSaved,
   uiV2Enabled = false,
   initialDraft,
+  documentoEsistente,
 }: OffertaWizardProps) {
   const { toast } = useToast();
   const [passo, setPasso] = useState<Passo>("impostazione");
@@ -180,7 +186,11 @@ export function OffertaWizard({
     documentoId: string | null;
     taskId: number | null;
     definitivo: boolean;
-  }>({ documentoId: null, taskId: null, definitivo: false });
+  }>(() => ({
+    documentoId: uiV2Enabled ? (documentoEsistente?.id ?? null) : null,
+    taskId: uiV2Enabled ? (documentoEsistente?.taskId ?? null) : null,
+    definitivo: false,
+  }));
   const [salvaBozzaInCorso, setSalvaBozzaInCorso] = useState(false);
   const [nuovoClienteAperto, setNuovoClienteAperto] = useState(false);
   const [clientiCreati, setClientiCreati] = useState<ClienteOption[]>([]);
@@ -194,7 +204,7 @@ export function OffertaWizard({
 
   const form = useForm<DocumentoArricchito>({
     resolver: zodResolver(DocumentoArricchitoSchema),
-    defaultValues: {
+    defaultValues: (uiV2Enabled && documentoEsistente?.documento) || {
       tipoDocumento: "OFFERTA",
       destinatario: {
         tipo: "manuale",
@@ -354,7 +364,8 @@ export function OffertaWizard({
   const avviaDaPasso1V2 = () => {
     const b = draftToBozza(draft) as BozzaPasso1;
     const righeEsistenti = form.getValues("righe") ?? [];
-    if (righeEsistenti.length === 0) {
+    // Documento riaperto: condizioni e testi salvati restano anche senza posizioni.
+    if (righeEsistenti.length === 0 && !(uiV2Enabled && documentoEsistente)) {
       avviaDaPasso1(b);
       return;
     }

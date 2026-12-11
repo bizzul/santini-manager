@@ -57,7 +57,7 @@ import { isCommercialType, templateDocumentTypeOf } from "@/lib/documenti/docume
 import { formatSwissAmount } from "@/lib/format-swiss-number";
 import type { DocumentProjectV2 } from "@/lib/documenti/list-v2/documenti-list";
 import { DocumentiListV2 } from "./v2/documenti-list-v2";
-import { draftWithCliente, emptyDraftV2 } from "@/lib/documenti/generatore-v2";
+import { draftDaDocumento, draftWithCliente, emptyDraftV2 } from "@/lib/documenti/generatore-v2";
 
 interface RigaDb {
   descrizione: string;
@@ -230,6 +230,12 @@ export function DocumentiPageClient({
   );
   const [viewDocumento, setViewDocumento] =
     useState<DocumentoListItem | null>(null);
+  // UI v2: offerta in bozza riaperta nel generatore v2 («Modifica» dall'elenco).
+  const [modificaV2, setModificaV2] = useState<{
+    id: string;
+    taskId: number | null;
+    documento: DocumentoArricchito;
+  } | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [documentiList, setDocumentiList] = useState(documenti);
   const [voicePrefill, setVoicePrefill] =
@@ -316,6 +322,22 @@ export function DocumentiPageClient({
   };
 
   const handleEdit = (doc: DocumentoListItem) => {
+    if (uiV2Enabled && doc.tipo_documento === "OFFERTA" && doc.status === "draft") {
+      const base = dbToDocumentoArricchito(doc);
+      // «Vostro riferimento» sta nel jsonb del destinatario: non va perso.
+      const dest = (doc.destinatario ?? {}) as { riferimento?: string | null; ordine?: string | null };
+      setModificaV2({
+        id: doc.id,
+        taskId: doc.task_id ?? null,
+        documento: {
+          ...base,
+          destinatario: { ...base.destinatario, riferimento: dest.riferimento ?? null, ordine: dest.ordine ?? null },
+        },
+      });
+      setStep("create");
+      return;
+    }
+    setModificaV2(null);
     setDocumentoGenerato(dbToDocumentoArricchito(doc));
     setEditingDocumentoId(doc.id);
     setLinkedTaskId(doc.task_id ?? null);
@@ -468,7 +490,12 @@ export function DocumentiPageClient({
   if (step === "create" && uiV2Enabled && !voicePrefill) {
     const client = projectPrefill?.clientId ? clients.find((c) => c.id === projectPrefill.clientId) : undefined;
     const newClient = newPrefill?.clientId ? clients.find((c) => c.id === newPrefill.clientId) : undefined;
-    const initialDraft = projectPrefill
+    const initialDraft = modificaV2
+      ? draftDaDocumento(modificaV2.documento, {
+          taskId: modificaV2.taskId,
+          progettoCodice: offers.find((o) => o.id === modificaV2.taskId)?.unique_code ?? null,
+        })
+      : projectPrefill
       ? draftWithCliente(
           emptyDraftV2({
             tipoDocumento: projectPrefill.tipoDocumento,
@@ -484,19 +511,39 @@ export function DocumentiPageClient({
     return (
       <PageLayout>
         <PageHeader
-          title={newPrefill?.tipoDocumento === "OFFERTA" && !projectPrefill ? "Nuova offerta" : "Nuovo documento"}
-          subtitle={projectPrefill ? `Dal progetto ${projectPrefill.unique_code}` : "Dati a sinistra, anteprima del PDF a destra"}
+          title={
+            modificaV2
+              ? "Modifica offerta"
+              : newPrefill?.tipoDocumento === "OFFERTA" && !projectPrefill
+                ? "Nuova offerta"
+                : "Nuovo documento"
+          }
+          subtitle={
+            modificaV2
+              ? "Bozza salvata: i salvataggi aggiornano questo documento e la sua card"
+              : projectPrefill
+                ? `Dal progetto ${projectPrefill.unique_code}`
+                : "Dati a sinistra, anteprima del PDF a destra"
+          }
           actions={
-            <Button variant="outline" onClick={() => setStep("list")}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setModificaV2(null);
+                setStep("list");
+              }}
+            >
               Torna all&apos;elenco
             </Button>
           }
         />
         <PageContent className="max-w-none">
           <OffertaWizard
+            key={modificaV2?.id ?? "nuovo"}
             domain={domain}
             uiV2Enabled
             initialDraft={initialDraft}
+            documentoEsistente={modificaV2 ?? undefined}
             siteId={siteId}
             clients={clients}
             suppliers={suppliers}
@@ -504,10 +551,12 @@ export function DocumentiPageClient({
             templatesByType={templatesByType}
             onCancel={() => {
               setProjectInitial(null);
+              setModificaV2(null);
               setStep("list");
             }}
             onSaved={() => {
               setProjectInitial(null);
+              setModificaV2(null);
               refreshDocumenti();
               setStep("list");
             }}

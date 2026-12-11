@@ -252,6 +252,50 @@ export function draftToBozza(draft: GeneratoreDraftV2) {
 }
 
 /**
+ * Generatore v2 riaperto su un documento salvato («Modifica» di un'offerta in
+ * bozza dall'elenco): la bozza del passo 1 dai dati del documento.
+ */
+export function draftDaDocumento(
+  documento: {
+    tipoDocumento: string;
+    oggetto?: string | null;
+    destinatario: {
+      clienteId?: number | null;
+      fornitoreId?: number | null;
+      ragioneSociale?: string | null;
+      aca?: string | null;
+      via?: string | null;
+      cap?: string | number | null;
+      citta?: string | null;
+      email?: string | null;
+      riferimento?: string | null;
+      ordine?: string | null;
+    };
+  },
+  progetto: { taskId: number | null; progettoCodice?: string | null },
+): GeneratoreDraftV2 {
+  const d = documento.destinatario;
+  const destMode: DestinatarioModeV2 =
+    d.clienteId != null ? "cliente" : d.fornitoreId != null ? "fornitore" : "manuale";
+  return emptyDraftV2({
+    tipoDocumento: documento.tipoDocumento,
+    destMode,
+    entityId: d.clienteId ?? d.fornitoreId ?? null,
+    ragioneSociale: clean(d.ragioneSociale),
+    aca: clean(d.aca),
+    via: clean(d.via),
+    cap: clean(d.cap),
+    citta: clean(d.citta),
+    email: clean(d.email),
+    riferimento: clean(d.riferimento),
+    ordine: clean(d.ordine),
+    oggetto: clean(documento.oggetto),
+    taskId: progetto.taskId,
+    progettoCodice: progetto.progettoCodice ?? null,
+  });
+}
+
+/**
  * Strada unica (L2-6): un'offerta senza progetto e con il cliente
  * dall'anagrafica crea al salvataggio la sua card nel Kanban Offerte
  * (`shouldCreateOfferTaskForDocument`, regola di oggi). Card e documento
