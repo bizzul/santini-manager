@@ -131,6 +131,7 @@ import {
 import { computeProjectProgress } from "@/lib/ui-v2/project-progress";
 import { buildProjectHistory } from "@/lib/ui-v2/project-history";
 import { formatDateCH, toDayKey } from "@/lib/ui-v2/format";
+import { formatPhoneCH, telHref } from "@/lib/ui-v2/phone";
 import { TASK_COMMENT_TYPES } from "@/lib/task-typed-comments";
 import { getProjectSheetData } from "@/app/sites/[domain]/projects/actions/get-project-sheet-data.action";
 import { archiveItem } from "@/app/sites/[domain]/kanban/actions/archived-item-action";
@@ -2453,8 +2454,8 @@ const EditTaskKanban = ({
                           <span className="flex items-start gap-2 [overflow-wrap:anywhere]">
                             <Phone className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-label="Telefono" />
                             {contactPhone ? (
-                              <a href={`tel:${contactPhone}`} className="hover:underline">
-                                {contactPhone}
+                              <a href={telHref(contactPhone)} className="hover:underline">
+                                {formatPhoneCH(contactPhone)}
                               </a>
                             ) : (
                               <span className="text-muted-foreground">Non disponibile</span>

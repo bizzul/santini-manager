@@ -44,6 +44,7 @@ import { createClientEditHandler } from "../columns";
 import DialogEdit from "../dialogEdit";
 import DialogDelete from "../dialogDelete";
 import { batchDeleteClients } from "../actions/delete-item.action";
+import { formatPhoneCH } from "@/lib/ui-v2/phone";
 
 type ClientRowV2 = ClientWithAction & {
   activeProjects: number;
@@ -245,6 +246,7 @@ export function ClientsListV2({
                 row={row}
                 field="mobilePhone"
                 type="text"
+                formatter={(v) => formatPhoneCH(v)}
                 onSave={handleEdit}
                 placeholder="Telefono mancante"
                 className="min-h-0"
