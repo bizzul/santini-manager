@@ -590,7 +590,7 @@ const Column = ({
             {uiV2 && isOfferKanban && (isCreationColumn || isTodoColumn) && domain ? (
               <Link
                 href={newOfferHref(domain)}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border bg-red-600 text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title="Crea nuova offerta"
                 aria-label="Crea nuova offerta"
               >
@@ -1860,7 +1860,57 @@ function KanbanBoardInner({
 
                 <div className="dashboard-panel-inner mt-3 px-3 py-3">
                   <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
-                  {safeCategories.length > 0 ? (
+                  {safeCategories.length > 0 && uiV2 ? (
+                    /* UI v2: categorie come pastiglie (pallino + nome), «Tutte» prima. */
+                    <div
+                      className="flex min-w-[240px] flex-1 flex-wrap items-center gap-2 pr-2"
+                      role="group"
+                      aria-label="Categorie"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={allCategoriesSelected}
+                        onClick={() => handleSelectAllCategories(true)}
+                        className={cn(
+                          "inline-flex h-8 items-center whitespace-nowrap rounded-full border px-3 text-[length:var(--v2-fs-secondary)] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          allCategoriesSelected
+                            ? "border-foreground/40 bg-foreground/10 text-foreground"
+                            : "border-border text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        Tutte
+                      </button>
+                      {safeCategories.map((category) => {
+                        const pressed = !allCategoriesSelected && selectedCategories.includes(category.id);
+                        return (
+                          <button
+                            key={category.id}
+                            type="button"
+                            aria-pressed={pressed}
+                            onClick={() =>
+                              // Togliendo l'ultima categoria si torna a «Tutte», mai a una board vuota.
+                              pressed && selectedCategories.length === 1
+                                ? handleSelectAllCategories(true)
+                                : handleCategoryToggle(category.id)
+                            }
+                            className={cn(
+                              "inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-full border px-3 text-[length:var(--v2-fs-secondary)] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              pressed
+                                ? "border-foreground/40 bg-foreground/10 text-foreground"
+                                : "border-border text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            <span
+                              aria-hidden
+                              className="h-2.5 w-2.5 shrink-0 rounded-full bg-muted-foreground"
+                              style={category.color ? { backgroundColor: category.color } : undefined}
+                            />
+                            {category.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : safeCategories.length > 0 ? (
                     <div className="flex min-w-[240px] flex-1 items-start gap-3 pr-2">
                       <span className="shrink-0 rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                         Categoria
@@ -1925,14 +1975,14 @@ function KanbanBoardInner({
                     <Select value={sortMode} onValueChange={handleSortModeChange}>
                       <SelectTrigger
                         className={cn(
-                          "h-9 w-[190px] rounded-lg text-xs",
+                          uiV2 ? "h-9 w-auto min-w-[190px] gap-2 whitespace-nowrap rounded-lg text-xs" : "h-9 w-[190px] rounded-lg text-xs",
                           sortMode !== "default" &&
                             "border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-100",
                         )}
                         aria-label="Ordina le card"
                         title="Ordina le card in tutte le colonne"
                       >
-                        <span className="flex items-center gap-2">
+                        <span className="flex items-center gap-2 whitespace-nowrap">
                           <ArrowDownWideNarrow className="h-3.5 w-3.5 shrink-0" />
                           <span className="text-muted-foreground">Ordina:</span>
                           <SelectValue />
