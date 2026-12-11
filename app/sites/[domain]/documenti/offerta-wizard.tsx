@@ -193,6 +193,9 @@ export function OffertaWizard({
   }));
   const [salvaBozzaInCorso, setSalvaBozzaInCorso] = useState(false);
   const [nuovoClienteAperto, setNuovoClienteAperto] = useState(false);
+  // Il messaggio sul cliente compare solo dopo un tentativo (salvare o
+  // passare al passo 2), sotto il campo; mai all'apertura.
+  const [tentatoSenzaCliente, setTentatoSenzaCliente] = useState(false);
   const [clientiCreati, setClientiCreati] = useState<ClienteOption[]>([]);
   const clientiTutti = useMemo(
     () => [...clientiCreati.filter((c) => !clients.some((x) => x.id === c.id)), ...clients],
@@ -308,7 +311,12 @@ export function OffertaWizard({
   /** «Salva bozza»: primo salvataggio crea card e documento, i successivi li aggiornano. */
   const salvaBozza = async () => {
     const documento = documentoCorrenteV2();
-    if (bloccoSalvataggioV2(documento)) return;
+    const blocco = bloccoSalvataggioV2(documento);
+    if (blocco) {
+      setTentatoSenzaCliente(true);
+      if (passo !== "impostazione") toast({ variant: "destructive", description: blocco });
+      return;
+    }
     if (!documento.oggetto?.trim()) {
       toast({ variant: "destructive", description: "Scrivi l'oggetto prima di salvare la bozza." });
       return;
@@ -362,6 +370,12 @@ export function OffertaWizard({
 
   /** v2: tornando al passo 1 e poi avanti, le posizioni già scritte restano. */
   const avviaDaPasso1V2 = () => {
+    // Un'offerta senza cliente dell'anagrafica non si potrebbe salvare: si
+    // ferma qui, con il messaggio sotto il campo Cliente.
+    if (bloccoSalvataggioV2(documentoCorrenteV2())) {
+      setTentatoSenzaCliente(true);
+      return;
+    }
     const b = draftToBozza(draft) as BozzaPasso1;
     const righeEsistenti = form.getValues("righe") ?? [];
     // Documento riaperto: condizioni e testi salvati restano anche senza posizioni.
@@ -591,11 +605,7 @@ export function OffertaWizard({
         {stepper}
         {bozzaPossibile ? (
           <div className="ml-auto flex flex-wrap items-center gap-3">
-            {bloccoV2 ? (
-              <p role="alert" className="m-0 text-sm text-destructive">
-                {bloccoV2}
-              </p>
-            ) : salvato.documentoId ? (
+            {salvato.documentoId ? (
               <span className="text-xs text-[var(--ow-text-3)]">Bozza salvata</span>
             ) : null}
             <Button
@@ -603,7 +613,7 @@ export function OffertaWizard({
               variant="outline"
               className={OW.btnSecondary}
               onClick={salvaBozza}
-              disabled={salvaBozzaInCorso || Boolean(bloccoV2)}
+              disabled={salvaBozzaInCorso}
             >
               {salvaBozzaInCorso ? "Salvataggio..." : "Salva bozza"}
             </Button>
@@ -622,6 +632,7 @@ export function OffertaWizard({
               draft={draft}
               onChange={setDraft}
               onNuovoCliente={() => setNuovoClienteAperto(true)}
+              erroreCliente={tentatoSenzaCliente ? bloccoV2 : null}
               nextLabel={haPosizioni(draft.tipoDocumento) ? "Avanti: posizioni" : "Avanti: condizioni"}
               categorie={
                 haPosizioni(draft.tipoDocumento) ? (

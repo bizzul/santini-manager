@@ -166,6 +166,7 @@ export function PassoClienteV2({
   onCancel,
   nextLabel = "Avanti: posizioni",
   onNuovoCliente,
+  erroreCliente,
 }: {
   documentTypes: DocumentTypeConfig[];
   clients: ClienteOption[];
@@ -181,6 +182,8 @@ export function PassoClienteV2({
   nextLabel?: string;
   /** Apre la finestra «Nuovo cliente» dell'anagrafica. */
   onNuovoCliente?: () => void;
+  /** Messaggio sotto il campo Cliente, dopo un tentativo di salvare o andare avanti. */
+  erroreCliente?: string | null;
 }) {
   const set = (patch: Partial<GeneratoreDraftV2>) => onChange({ ...draft, ...patch });
   const cliente = draft.destMode === "cliente" ? clients.find((c) => c.id === draft.entityId) : undefined;
@@ -214,6 +217,12 @@ export function PassoClienteV2({
     if (!next.oggetto.trim() && offer.name?.trim() && offer.name !== offer.unique_code) next.oggetto = offer.name.trim();
     onChange(next);
   };
+
+  const erroreBox = erroreCliente ? (
+    <p id="gen-cliente-errore" role="alert" className="m-0 mt-2 text-[length:var(--v2-fs-secondary)] text-destructive">
+      {erroreCliente}
+    </p>
+  ) : null;
 
   return (
     <>
@@ -258,6 +267,7 @@ export function PassoClienteV2({
                   ) : null}
                 </div>
               </Field>
+              {erroreBox}
             </div>
           ) : null}
           {draft.destMode === "fornitore" ? (
@@ -297,6 +307,7 @@ export function PassoClienteV2({
                 <Field id="gen-ragione" label="Ragione sociale o nome">
                   <Input id="gen-ragione" value={draft.ragioneSociale} onChange={(e) => set({ ragioneSociale: e.target.value })} />
                 </Field>
+                {erroreBox}
               </div>
               <div className="sm:col-span-2">
                 <Field id="gen-via" label="Via">
