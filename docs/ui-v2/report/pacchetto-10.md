@@ -79,3 +79,44 @@ Ho controllato tutti i nomi di tabelle e colonne nelle migration del repo. Non h
 - Correggo `task_id` → `taskId` in `app/api/kanban/tasks/create/route.ts` (fuori dal flag, in un commit a parte)?
 - Acconto: nuovo tipo documento `ACCONTO` con data di incasso, oppure due campi sulla card?
 - Conferma d'ordine: il passo è "fatto" solo con il documento in stato `final`, o anche con la bozza?
+
+---
+
+# Seguito: risposte di Matteo dell'11.12.2026
+
+## 1. Commit e file
+
+- **Risposta 1, `taskId` su `task_update` e `task_create`**: nessun cambiamento al codice. Lo script `supabase/manual/20261211_action_taskid_recupero_PROPOSTA.sql` resta una proposta, non eseguita. La decisione è registrata in `DB-LOTTO1.md`.
+- `7b9ea20` **Risposta 2**, fuori dal flag: `app/api/kanban/tasks/create/route.ts` scrive l'azione `task_create` con `taskId` al posto di `task_id`.
+  - La scrittura è passata in `lib/kanban/task-create-action.ts` (`buildTaskCreateAction`, `logTaskCreateAction`). Non lancia mai: un errore restituito o un'eccezione finiscono nel log, e la rotta risponde comunque 200 con la card creata. L'id della card resta anche in `data.task`.
+  - Test in `lib/kanban/__tests__/task-create-action.test.ts`: la riga ha `taskId` e non ha `task_id`; con un errore restituito, una promessa rifiutata o un'eccezione immediata la funzione restituisce `false` e non lancia.
+  - **Effetto visibile anche senza UI v2**: per le card create da questa rotta l'azione ora viene salvata. Nello storico della finestra di modifica attuale ricompare la riga "ha creato la task", e cancellando la card si cancella anche la riga (`ON DELETE CASCADE`). Le altre 3 rotte che scrivono `task_create` restano senza `taskId`, come da risposta 1.
+- `28c3387` **Risposte 3 e 4**, linea di avanzamento (`lib/ui-v2/project-progress.ts`, `__tests__/lib/ui-v2-project-progress.test.ts`):
+  - Conferma d'ordine: "fatto" solo con un documento `CONFERMA` in stato `final`; "in corso" con la bozza (anche quando lo stato non è noto); "non registrato" senza documento. I documenti annullati non contano.
+  - Acconto: "non registrato" senza un documento `FATTURA_ACCONTO`; "in corso" quando esiste, anche in bozza, con il dettaglio "Emessa gg.mm.aaaa"; "fatto" con un incasso registrato, con il dettaglio "Incassato gg.mm.aaaa" (il primo incasso). Le fatture d'acconto annullate non contano. Gli incassi arrivano alla funzione come `payments`.
+  - `app/sites/[domain]/projects/actions/get-project-sheet-data.action.ts` legge anche `documenti.status`. È una lettura in più, necessaria: senza lo stato tutte le conferme risulterebbero "in corso".
+- `d0e5e52` `docs/ui-v2/DB-LOTTO1.md`: decisione su `taskId`, eccezione della rotta di creazione, proposta per `FATTURA_ACCONTO` e per la tabella `documenti_incassi`.
+
+## 2. Controlli
+
+| Controllo | Esito |
+|---|---|
+| typecheck | 0 errori (pari) |
+| lint | 0 errori, 2132 avvisi (pari al pacchetto 10) |
+| test | 103 suite superate, 2 saltate; 651 superati, 7 saltati (+4) |
+
+## 3. Cosa guardare in locale
+
+- Flag acceso, una scheda progetto con una conferma d'ordine in bozza: il passo è "In corso" con "Bozza gg.mm.aaaa". Con la conferma in `final` il passo è "Fatto".
+- L'Acconto resta "Non registrato" su tutti i progetti, perché nessun documento è ancora di tipo `FATTURA_ACCONTO`.
+- La creazione di una card dal Kanban funziona come prima. Non l'ho provata dal vivo, perché scriverebbe sul database di produzione.
+
+## 4. Non fatto, limiti
+
+- **`documenti_incassi` non esiste** nelle migration del repo. Nella risposta 3 era citata come se esistesse: in `DB-LOTTO1.md` c'è una proposta di struttura, ma nessuna migration. Finché la tabella non c'è, l'Acconto arriva al massimo a "in corso", e la lettura degli incassi in `getProjectSheetData` non è stata aggiunta.
+- `FATTURA_ACCONTO` non è stato aggiunto a `DOCUMENT_TYPES`. Con la voce in elenco il tipo diventerebbe creabile dal menù "Genera" e dal generatore documenti: è un cambiamento di funzione e va deciso a parte.
+
+## 5. Domande per Matteo
+
+- Scrivo la migration di `documenti_incassi` (file pronto, non applicato) con la struttura proposta in `DB-LOTTO1.md`?
+- Aggiungo `FATTURA_ACCONTO` a `DOCUMENT_TYPES` (e quindi al menù "Genera"), o aspettiamo la tabella degli incassi?
