@@ -53,6 +53,9 @@ export const DestinatarioInputSchema = z.object({
   cap: z.string().nullable().optional(),
   citta: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
+  /** «Vostro riferimento» e «Vostro ordine» (generatore v2), facoltativi. */
+  riferimento: z.string().nullable().optional(),
+  ordine: z.string().nullable().optional(),
 });
 
 export type DestinatarioInput = z.infer<typeof DestinatarioInputSchema>;
