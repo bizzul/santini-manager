@@ -8,7 +8,9 @@
  * - Primo salvataggio (bozza): nascono la card, nella colonna «Elaborazione»
  *   e in bozza, e il documento collegato, senza numero.
  * - Salvataggi successivi: stesso documento, stessa card.
- * - Al definitivo: numero assegnato, card non più in bozza.
+ * - Al definitivo: numero assegnato; «Bozza» resta finché la card non si
+ *   sposta (lo toglie la rotta di spostamento, come oggi).
+ * - Card spostata a mano: titolo e valore seguono il documento, colonna mai.
  */
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/utils/supabase/server", () => ({ createClient: jest.fn(), createServiceClient: jest.fn() }));
@@ -177,14 +179,42 @@ describe("generatore v2: bozza, card e documento", () => {
     expect(db.tables.documenti).toHaveLength(1);
     expect(db.tables.righe_documento).toHaveLength(1);
 
-    // 3. Definitivo: numero assegnato ora, card non più in bozza.
+    // 3. Definitivo: numero assegnato ora; la card resta dov'è, con «Bozza».
     const terzo = await salva({ ...offerta(), stato: "definitivo", documentoId, taskId });
     expect(terzo.status).toBe(200);
     expect(db.tables.Task).toHaveLength(1);
     expect(db.tables.documenti).toHaveLength(1);
     expect(db.tables.documenti[0]).toMatchObject({ status: "final", numero: "26 - 300", task_id: taskId });
-    expect(db.tables.Task[0]).toMatchObject({ is_draft: false });
+    expect(db.tables.Task[0]).toMatchObject({ is_draft: true, kanbanColumnId: 31 });
     expect(generateDocumentNumber).toHaveBeenCalledTimes(1);
+  });
+
+  it("card spostata a mano: titolo e valore seguono il documento, colonna e «Bozza» no", async () => {
+    const db = setup();
+    const primo = await salva({ ...offerta(), stato: "bozza" });
+    const { id: documentoId, taskId } = primo.body.documento;
+    // Il team sposta la card in «Inviata»: la rotta di spostamento toglie «Bozza».
+    Object.assign(db.tables.Task[0], { kanbanColumnId: 32, is_draft: false });
+
+    const res = await salva({
+      ...offerta({ oggetto: "ZZTEST Residenza Al Lago, variante", righe: [{ ...offerta().righe[0], prezzoUnitario: 3000 }] }),
+      stato: "bozza",
+      documentoId,
+      taskId,
+    });
+    expect(res.status).toBe(200);
+    expect(db.tables.Task).toHaveLength(1);
+    expect(db.tables.Task[0]).toMatchObject({
+      name: "ZZTEST Residenza Al Lago, variante",
+      sellPrice: 3243,
+      kanbanColumnId: 32,
+      is_draft: false,
+    });
+
+    // Anche dopo il definitivo.
+    await salva({ ...offerta({ oggetto: "ZZTEST definitiva" }), stato: "definitivo", documentoId, taskId });
+    expect(db.tables.Task[0]).toMatchObject({ name: "ZZTEST definitiva", sellPrice: 1081, kanbanColumnId: 32, is_draft: false });
+    expect(db.tables.documenti).toHaveLength(1);
   });
 
   it("un definitivo non torna in bozza", async () => {

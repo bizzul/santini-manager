@@ -241,21 +241,16 @@ export async function POST(req: NextRequest) {
       ...(pianoDaRegistrare ? { pianoPagamento: pianoDaRegistrare } : {}),
     });
 
-    // Generatore v2: risalvando una bozza, la card nata con lei (ancora in
-    // bozza) segue il documento: nome, cliente, valore, indirizzo, bozza.
-    if (
-      generatoreV2 &&
-      documentoId &&
-      statoEsistente === "draft" &&
-      resolvedTaskId != null &&
-      documento.tipoDocumento === "OFFERTA"
-    ) {
+    // Generatore v2: risalvando un'offerta, la card collegata (task_id del
+    // documento) segue il documento qualunque sia la sua colonna: titolo,
+    // valore, cliente, indirizzo. La colonna non cambia mai; «Bozza» lo
+    // toglie solo lo spostamento della card, come oggi.
+    if (generatoreV2 && documentoId && resolvedTaskId != null && documento.tipoDocumento === "OFFERTA") {
       const { error: cardError } = await serviceClient
         .from("Task")
-        .update(aggiornamentoCardV2(documento, { bozza, nome: offerNameFromDocument(documento) }))
+        .update(aggiornamentoCardV2(documento, { nome: offerNameFromDocument(documento) }))
         .eq("id", resolvedTaskId)
-        .eq("site_id", siteId)
-        .eq("is_draft", true);
+        .eq("site_id", siteId);
       if (cardError) log.warn("Card dell'offerta non aggiornata", cardError.message);
     }
 

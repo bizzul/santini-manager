@@ -113,14 +113,12 @@ type DocumentoCard = {
 };
 
 /**
- * Campi della card nata dal generatore da aggiornare a ogni salvataggio
- * successivo: nome, cliente, valore, bozza; indirizzo solo se scritto.
+ * Campi della card collegata da aggiornare a ogni salvataggio successivo:
+ * titolo, valore, cliente; indirizzo solo se scritto. Mai la colonna né
+ * `is_draft` («Bozza» lo toglie lo spostamento della card, come oggi).
  * Valore = totale IVA inclusa, come alla creazione (`offerSellPriceFromDocument`).
  */
-export function aggiornamentoCardV2(
-  documento: DocumentoCard,
-  opzioni: { bozza: boolean; nome: string },
-): Record<string, unknown> {
+export function aggiornamentoCardV2(documento: DocumentoCard, opzioni: { nome: string }): Record<string, unknown> {
   const totali =
     documento.totali ??
     (documento.righe?.length ? calcolaTotaliDocumento(documento.righe, documento.tipoDocumento) : undefined);
@@ -128,7 +126,6 @@ export function aggiornamentoCardV2(
     name: opzioni.nome,
     clientId: documento.destinatario.clienteId ?? null,
     sellPrice: totali?.totaleCHF ?? totali?.totNetto ?? 0,
-    is_draft: opzioni.bozza,
     ...(documento.indirizzoLavori?.trim() ? { luogo: documento.indirizzoLavori.trim() } : {}),
   };
 }

@@ -38,21 +38,22 @@ describe("offerta dal generatore v2: regole", () => {
     expect(domandaDoppione(clienti[0])).toBe("Esiste già Rossi SA, Bellinzona: usarlo?");
   });
 
-  it("card che segue il documento: nome, cliente, valore IVA inclusa, bozza, indirizzo solo se scritto", () => {
+  it("card che segue il documento: titolo, cliente, valore IVA inclusa, indirizzo solo se scritto; mai colonna né bozza", () => {
     const doc = {
       tipoDocumento: "OFFERTA",
       oggetto: "ZZTEST",
       destinatario: { clienteId: 9 },
       righe: [{ quantita: 2, prezzoUnitario: 500, sconto: null }],
     };
-    expect(aggiornamentoCardV2(doc, { bozza: true, nome: "ZZTEST" })).toEqual({
+    expect(aggiornamentoCardV2(doc, { nome: "ZZTEST" })).toEqual({
       name: "ZZTEST",
       clientId: 9,
       sellPrice: 1081,
-      is_draft: true,
     });
-    expect(aggiornamentoCardV2({ ...doc, indirizzoLavori: " Via Prova 1 " }, { bozza: false, nome: "ZZTEST" })).toMatchObject({
-      is_draft: false,
+    expect(aggiornamentoCardV2({ ...doc, indirizzoLavori: " Via Prova 1 " }, { nome: "ZZTEST" })).toEqual({
+      name: "ZZTEST",
+      clientId: 9,
+      sellPrice: 1081,
       luogo: "Via Prova 1",
     });
   });
