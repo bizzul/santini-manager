@@ -9,6 +9,8 @@ import type { DocumentTypeConfig } from "@/lib/documenti/document-types";
 import {
   clientDisplayNameV2,
   clientSummaryLines,
+  creaNuovoProgetto,
+  progettoHint,
   contactOptions,
   draftWithCliente,
   draftWithFornitore,
@@ -120,6 +122,9 @@ export function PassoClienteV2({
         ].filter(Boolean)
       : [];
   const isOffer = draft.tipoDocumento === "OFFERTA" || draft.tipoDocumento === "PREVENTIVO";
+  // Offerta con cliente dall'anagrafica: senza card scelta, ne nasce una nuova.
+  const senzaProgetto =
+    draft.tipoDocumento === "OFFERTA" && draft.destMode === "cliente" ? "Nuovo progetto nel Kanban Offerte" : "Nessun progetto";
   const missing = missingForStep1(draft);
 
   const changeMode = (mode: DestinatarioModeV2) =>
@@ -274,22 +279,12 @@ export function PassoClienteV2({
             </Field>
           ) : null}
           <div className="sm:col-span-2">
-            <Field
-              id="gen-progetto"
-              label="Progetto"
-              hint={
-                isOffer
-                  ? "Collega l'offerta a una card del Kanban Offerte, o lasciala senza progetto."
-                  : draft.taskId == null
-                    ? "Nessun progetto collegato: apri il generatore dalla scheda del progetto per collegarlo."
-                    : undefined
-              }
-            >
+            <Field id="gen-progetto" label="Progetto" hint={progettoHint(draft) ?? undefined}>
               {isOffer ? (
                 <SearchSelect
                   value={draft.taskId}
-                  options={[{ value: "", label: "Nessun progetto" }, ...offers.map((o) => ({ value: o.id, label: o.label }))]}
-                  placeholder="Nessun progetto"
+                  options={[{ value: "", label: senzaProgetto }, ...offers.map((o) => ({ value: o.id, label: o.label }))]}
+                  placeholder={senzaProgetto}
                   searchPlaceholder="Cerca il progetto…"
                   onValueChange={chooseOffer}
                 />
@@ -300,6 +295,22 @@ export function PassoClienteV2({
               )}
             </Field>
           </div>
+          {creaNuovoProgetto(draft) ? (
+            <div className="sm:col-span-2">
+              <Field
+                id="gen-indirizzo-lavori"
+                label="Indirizzo dei lavori"
+                hint="Va nella card del progetto e nel PDF («Indirizzo»). Facoltativo."
+              >
+                <Input
+                  id="gen-indirizzo-lavori"
+                  value={draft.indirizzoLavori}
+                  placeholder="Es. Via Cantonale 14, 6648 Minusio"
+                  onChange={(e) => set({ indirizzoLavori: e.target.value })}
+                />
+              </Field>
+            </div>
+          ) : null}
         </div>
       </GenPanelV2>
 

@@ -117,8 +117,19 @@ export interface ProjectDocumentPrefill {
   clientId: number | null;
 }
 
+/**
+ * Strada unica della nuova offerta (UI v2, L2-6): generatore aperto dal
+ * Kanban Offerte o dalla scheda cliente, senza progetto (la card nasce al
+ * salvataggio), con il cliente già scelto se c'è.
+ */
+export interface NewDocumentPrefill {
+  tipoDocumento: AnyDocumentTypeId;
+  clientId: number | null;
+}
+
 interface DocumentiPageClientProps {
   projectPrefill?: ProjectDocumentPrefill | null;
+  newPrefill?: NewDocumentPrefill | null;
   domain: string;
   siteId: string;
   templatesByType: Record<DocumentTypeId, DocumentTemplate>;
@@ -196,6 +207,7 @@ function dbToDocumentoArricchito(doc: DocumentoListItem): DocumentoArricchito {
 
 export function DocumentiPageClient({
   projectPrefill = null,
+  newPrefill = null,
   domain,
   siteId,
   templatesByType,
@@ -253,6 +265,12 @@ export function DocumentiPageClient({
     // Solo all'apertura dalla scheda progetto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectPrefill]);
+
+  useEffect(() => {
+    if (newPrefill && uiV2Enabled) setStep("create");
+    // Solo all'apertura da Kanban Offerte o scheda cliente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newPrefill]);
 
   useEffect(() => {
     setDocumentiList(documenti);
@@ -449,6 +467,7 @@ export function DocumentiPageClient({
   // flusso di oggi.
   if (step === "create" && uiV2Enabled && !voicePrefill) {
     const client = projectPrefill?.clientId ? clients.find((c) => c.id === projectPrefill.clientId) : undefined;
+    const newClient = newPrefill?.clientId ? clients.find((c) => c.id === newPrefill.clientId) : undefined;
     const initialDraft = projectPrefill
       ? draftWithCliente(
           emptyDraftV2({
@@ -459,11 +478,13 @@ export function DocumentiPageClient({
           }),
           client,
         )
-      : undefined;
+      : newPrefill
+        ? draftWithCliente(emptyDraftV2({ tipoDocumento: newPrefill.tipoDocumento }), newClient)
+        : undefined;
     return (
       <PageLayout>
         <PageHeader
-          title="Nuovo documento"
+          title={newPrefill?.tipoDocumento === "OFFERTA" && !projectPrefill ? "Nuova offerta" : "Nuovo documento"}
           subtitle={projectPrefill ? `Dal progetto ${projectPrefill.unique_code}` : "Dati a sinistra, anteprima del PDF a destra"}
           actions={
             <Button variant="outline" onClick={() => setStep("list")}>

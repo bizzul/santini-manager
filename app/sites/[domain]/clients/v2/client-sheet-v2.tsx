@@ -3,12 +3,14 @@
 /**
  * Scheda cliente UI v2 (Pacchetto 5, mockup 09-scheda-cliente.html).
  * Sola lettura: "Modifica" apre la finestra di oggi sulla lista clienti,
- * "Nuova offerta" porta alla Kanban delle offerte.
+ * "Nuova offerta" apre il generatore con il cliente già scelto (strada unica,
+ * L2-6): card e offerta nascono insieme al salvataggio.
  */
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Mail, MapPin, Pencil, Phone, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { newOfferHref } from "@/lib/documenti/generatore-v2";
 import { ListPageV2, KpiCardsV2 } from "@/components/table/v2/list-page";
 import { MissingValue, StatusBadgeV2 } from "@/components/table/v2/controls";
 import { V2_ICON_LINK_CLASS } from "@/components/table/v2/controls";
@@ -230,7 +232,7 @@ export function ClientSheetV2({ domain, data }: { domain: string; data: ClientSh
           </Link>
           {offerKanban ? (
             <Link
-              href={`${basePath}/kanban?name=${encodeURIComponent(offerKanban.identifier)}`}
+              href={newOfferHref(domain, client.id)}
               className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-foreground px-4 font-medium text-background hover:opacity-90"
             >
               <Plus className="h-4 w-4" aria-hidden />

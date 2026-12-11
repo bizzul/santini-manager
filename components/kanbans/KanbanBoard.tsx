@@ -118,6 +118,8 @@ import { isArchivedSellCategoryName } from "@/lib/sell-product-active";
 import { cn } from "@/lib/utils";
 import { FattureOutSummaryPrintButton } from "./FattureOutSummaryPrintButton";
 import { useUiV2 } from "@/components/site-ui-version";
+import Link from "next/link";
+import { newOfferHref } from "@/lib/documenti/generatore-v2";
 import { columnSummaryV2, cardValueV2 } from "@/lib/ui-v2/kanban-card";
 
 /** Totali colonna in migliaia con separatore svizzero: 1525180 -> "1'525.18 K". */
@@ -583,8 +585,18 @@ const Column = ({
                 Scadute
               </button>
             )}
-            {/* Create button - full project sheet for offer kanbans */}
-            {isOfferKanban && (isCreationColumn || isTodoColumn) ? (
+            {/* UI v2: strada unica, «Nuova offerta» apre il generatore e la
+                card nasce col documento. Flag spento: scheda progetto di oggi. */}
+            {uiV2 && isOfferKanban && (isCreationColumn || isTodoColumn) && domain ? (
+              <Link
+                href={newOfferHref(domain)}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border bg-red-600 text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                title="Crea nuova offerta"
+                aria-label="Crea nuova offerta"
+              >
+                <Plus className="h-4 w-4" />
+              </Link>
+            ) : isOfferKanban && (isCreationColumn || isTodoColumn) ? (
               <Dialog
                 open={modalCreateOffer}
                 onOpenChange={setModalCreateOffer}

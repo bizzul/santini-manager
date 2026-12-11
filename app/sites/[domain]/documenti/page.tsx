@@ -7,6 +7,7 @@ import { fetchSiteDocumenti } from "@/lib/documenti/fetch-site-documenti";
 import {
   DocumentiPageClient,
   type DocumentoListItem,
+  type NewDocumentPrefill,
   type ProjectDocumentPrefill,
 } from "./documenti-page-client";
 import {
@@ -131,9 +132,23 @@ export default async function Page({
     }
   }
 
+  // Strada unica della nuova offerta (UI v2): ?genera=OFFERTA[&cliente=ID]
+  // dal Kanban Offerte o dalla scheda cliente; la card nasce al salvataggio.
+  let newPrefill: NewDocumentPrefill | null = null;
+  if (
+    uiV2Enabled &&
+    !projectPrefill &&
+    generaParam &&
+    !Number.isFinite(progettoParam) &&
+    isVisibleDocumentTypeId(generaParam, uiV2Enabled)
+  ) {
+    newPrefill = { tipoDocumento: generaParam, clientId: Number.isFinite(clienteParam) ? clienteParam : null };
+  }
+
   return (
     <DocumentiPageClient
       projectPrefill={projectPrefill}
+      newPrefill={newPrefill}
       domain={domain}
       siteId={siteId}
       templatesByType={templatesByType}

@@ -107,6 +107,7 @@ function documentoVuoto(bozza: BozzaPasso1): DocumentoArricchito {
     note: null,
     corpoTesto: null,
     allegati: [],
+    ...(bozza.indirizzoLavori ? { indirizzoLavori: bozza.indirizzoLavori } : {}),
   } as DocumentoArricchito;
 }
 
@@ -257,6 +258,7 @@ export function OffertaWizard({
       condizioniPagamento: form.getValues("condizioniPagamento") ?? [],
       termineFornitura: form.getValues("termineFornitura") ?? null,
       note: form.getValues("note") ?? null,
+      indirizzoLavori: b.indirizzoLavori ?? null,
     });
     vaiA(haPosizioni(b.tipoDocumento) ? "posizioni" : "contesto");
   };

@@ -35,7 +35,20 @@ const DOC = {
   righe_documento: [],
 } as DocumentoListItem;
 
-function renderPage(uiV2Enabled?: boolean, pdfSoloAnteprima = false) {
+const CLIENTE = {
+  id: 9,
+  businessName: "ZZTEST Immobiliare SA",
+  address: "Via Stazione 8",
+  zipCode: 6600,
+  city: "Locarno",
+  contactPeople: [{ name: "Arch. ZZTEST Keller" }],
+};
+
+function renderPage(
+  uiV2Enabled?: boolean,
+  pdfSoloAnteprima = false,
+  newPrefill: React.ComponentProps<typeof DocumentiPageClient>["newPrefill"] = null,
+) {
   return render(
     <MediaCaptureProvider>
     <DocumentiPageClient
@@ -43,12 +56,13 @@ function renderPage(uiV2Enabled?: boolean, pdfSoloAnteprima = false) {
       siteId="site-zztest"
       templatesByType={{} as never}
       documenti={[DOC]}
-      clients={[]}
+      clients={[CLIENTE] as never}
       suppliers={[]}
       offers={[]}
       uiV2Enabled={uiV2Enabled}
       documentiProjects={{ 7: { id: 7, code: "26-214", statusText: null } }}
       pdfSoloAnteprima={pdfSoloAnteprima}
+      newPrefill={newPrefill}
     />
     </MediaCaptureProvider>,
   );
@@ -98,5 +112,20 @@ describe("DocumentiPageClient: elenco secondo il flag", () => {
     expect(global.fetch).toHaveBeenCalledWith("/api/documenti/zztest-1/pdf?anteprima=1", expect.anything());
     expect(win.location.href).toBe("blob:zztest");
     expect(screen.queryByText("Rigenera PDF")).toBeNull();
+  });
+
+  it("«Nuova offerta» da Kanban Offerte o scheda cliente: generatore con cliente, nuovo progetto e indirizzo dei lavori", () => {
+    renderPage(true, false, { tipoDocumento: "OFFERTA", clientId: 9 });
+    expect(screen.getByRole("heading", { name: "Nuova offerta" })).toBeTruthy();
+    expect(screen.getAllByText("ZZTEST Immobiliare SA").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Nuovo progetto nel Kanban Offerte").length).toBeGreaterThan(0);
+    expect(screen.getByText(/nasce la card nel Kanban Offerte/)).toBeTruthy();
+    expect(screen.getByLabelText("Indirizzo dei lavori")).toBeTruthy();
+  });
+
+  it("UI v2 spenta: il parametro di nuova offerta non cambia nulla", () => {
+    renderPage(false, false, { tipoDocumento: "OFFERTA", clientId: 9 });
+    expect(screen.getByRole("heading", { name: "Generatore documenti" })).toBeTruthy();
+    expect(screen.queryByText("Nuovo progetto nel Kanban Offerte")).toBeNull();
   });
 });

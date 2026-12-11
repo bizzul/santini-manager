@@ -113,6 +113,8 @@ export interface BozzaPasso1 {
   destinatario: DestinatarioInput;
   oggetto: string;
   taskId: number | null;
+  /** UI v2, nuova offerta: indirizzo dei lavori per la card che nasce. */
+  indirizzoLavori?: string | null;
 }
 
 type DestinatarioMode = "cliente" | "fornitore" | "manuale";
