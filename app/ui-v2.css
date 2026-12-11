@@ -357,3 +357,50 @@ html[data-ui="v2"] .v2-header-actions button {
 html[data-ui="v2"] .v2-header-actions button:not([class*="bg-primary"]):not([data-variant="default"]) {
   border-color: hsl(var(--control-border));
 }
+
+/* --------------------------------------------------------------------------
+   7. Menù laterale (lotto 1, mockup 03): voci a 16 px su righe da 36–38 px,
+      numeri a 14 px leggibili, titoli di area a 14 px. Larghezza (18rem),
+      modalità a sole icone, riquadri con gradiente, fascia incassata con filo
+      a sinistra, accento e icone invariati.
+   -------------------------------------------------------------------------- */
+html[data-ui="v2"] [data-sidebar="menu-button"],
+html[data-ui="v2"] [data-sidebar="menu-sub-button"] {
+  min-height: 36px;
+  height: auto;
+  font-size: 16px;
+}
+html[data-ui="v2"] [data-collapsible="icon"] [data-sidebar="menu-button"] {
+  min-height: 0;
+}
+html[data-ui="v2"] .sidebar-nav-group [data-state] > button[class*="uppercase"],
+html[data-ui="v2"] .sidebar-nav-group button[class*="uppercase"] {
+  font-size: 14px;
+}
+html[data-ui="v2"] .fdm-v2-nav-count {
+  font-size: 14px;
+  font-weight: 500;
+  color: hsl(var(--sidebar-foreground) / 0.72);
+}
+html[data-ui="v2"].dark .fdm-v2-nav-count {
+  color: rgb(255 255 255 / 0.72);
+}
+html[data-ui="v2"] .fdm-v2-nav-late {
+  font-weight: 700;
+  color: hsl(var(--status-late-fg));
+}
+html[data-ui="v2"] .fdm-v2-nav-sep {
+  color: hsl(var(--sidebar-foreground) / 0.5);
+}
+html[data-ui="v2"].dark .fdm-v2-nav-sep {
+  color: rgb(255 255 255 / 0.5);
+}
+html[data-ui="v2"] .fdm-v2-footer-link {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}

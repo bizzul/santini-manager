@@ -74,6 +74,7 @@ import { QuickActions } from "@/components/quick-actions";
 import { CommandDeckLauncher } from "@/components/command-deck/CommandDeckLauncher";
 import { getKanbanIcon } from "@/lib/kanban-icons";
 import { cn } from "@/lib/utils";
+import { useUiV2 } from "@/components/site-ui-version";
 
 // Sidebar-only display shortening: kanban titles containing "Tantal" are
 // abbreviated to "Ta" to keep the labels compact (data stays unchanged).
@@ -241,6 +242,10 @@ type MenuItem = {
   logoSrc?: string; // Optional logo image shown instead of the FontAwesome icon
   /** Non-archived project count shown to the right of a kanban board name. */
   count?: number;
+  /** UI v2: card oltre il termine, in rosso accanto al numero (Kanban di produzione). */
+  lateCount?: number;
+  /** UI v2: categoria con una sola Kanban, resa come una riga sola nel riquadro. */
+  categoryRow?: boolean;
 };
 
 function KanbanBoardNavLabel({
@@ -248,13 +253,64 @@ function KanbanBoardNavLabel({
   lucideIcon,
   fallbackIcon,
   count,
+  lateCount,
+  uiV2 = false,
+  iconColor,
 }: {
   label: string;
   lucideIcon?: string;
   fallbackIcon: NavIconName;
   count?: number;
+  lateCount?: number;
+  uiV2?: boolean;
+  /** UI v2, riga unica di categoria: icona nel quadrato colorato della categoria. */
+  iconColor?: string;
 }) {
   const LucideIcon = lucideIcon ? getKanbanIcon(lucideIcon) : null;
+
+  if (uiV2) {
+    const hasCount = typeof count === "number" && Number.isFinite(count) && count > 0;
+    const hasLate = hasCount && typeof lateCount === "number" && lateCount > 0;
+    return (
+      <>
+        {iconColor ? (
+          <span
+            className="flex size-6 shrink-0 items-center justify-center rounded-[7px]"
+            style={{ backgroundColor: iconColor }}
+          >
+            {LucideIcon ? (
+              <LucideIcon className="size-3.5 text-white" />
+            ) : (
+              <FontAwesomeIcon icon={iconMap[fallbackIcon]} className="size-3.5 text-white" />
+            )}
+          </span>
+        ) : LucideIcon ? (
+          <LucideIcon className="h-4 w-4 shrink-0" />
+        ) : (
+          <FontAwesomeIcon icon={iconMap[fallbackIcon]} className="h-4 w-4 shrink-0" />
+        )}
+        <span className="min-w-0 flex-1 whitespace-normal wrap-break-words [overflow-wrap:anywhere] line-clamp-2">
+          {label}
+        </span>
+        {hasCount ? (
+          <span
+            className="fdm-v2-nav-count ml-auto shrink-0 pl-1 tabular-nums"
+            aria-label={
+              hasLate ? `${lateCount} in ritardo su ${count} aperte` : `${count} aperte`
+            }
+          >
+            {hasLate ? (
+              <>
+                <span className="fdm-v2-nav-late">{lateCount}</span>
+                <span className="fdm-v2-nav-sep"> / </span>
+              </>
+            ) : null}
+            {count}
+          </span>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <>
@@ -327,6 +383,10 @@ export function AppSidebar() {
   const { openCreateModal } = useKanbanModal();
   const t = useT();
   const { isOnline } = useOnlineStatus();
+  const uiV2 = useUiV2();
+  // UI v2: al primo accesso (nessuna preferenza salvata) resta aperta solo
+  // l'area in cui ci si trova. Le preferenze salvate continuano a valere.
+  const firstVisitRef = React.useRef(false);
   // Server-safe defaults: localStorage is read only after mount, so the
   // first client render matches the SSR HTML (avoids hydration mismatch).
   const [collapsedMenus, setCollapsedMenus] = useState<Record<string, boolean>>(
@@ -340,6 +400,12 @@ export function AppSidebar() {
 
   // Restore persisted sidebar state from localStorage after mount.
   useEffect(() => {
+    try {
+      firstVisitRef.current =
+        localStorage.getItem(SIDEBAR_COLLAPSED_MENUS_KEY) === null;
+    } catch {
+      firstVisitRef.current = false;
+    }
     setCollapsedMenus(getInitialCollapsedMenus());
     setKanbanOpened(getInitialKanbanOpened());
     setIsHydrated(true);
@@ -555,7 +621,8 @@ export function AppSidebar() {
                   href: `${basePath}/kanban?name=${kanban.identifier}`,
                   alert: false,
                   id: kanban.id || kanban.identifier,
-                  count: kanban.projectCount ?? 0,
+                  count: uiV2 ? (kanban.openCount ?? 0) : (kanban.projectCount ?? 0),
+                  lateCount: uiV2 ? kanban.lateCount : undefined,
                 }))),
           ...(isSuperAdmin
             ? [
@@ -582,6 +649,25 @@ export function AppSidebar() {
           const categoryKanbans = kanbansLocal.filter(
             (k) => k.category_id === category.id
           );
+
+          // UI v2: categoria con una sola Kanban = una riga sola (icona
+          // colorata della categoria, nome della board, numero).
+          if (uiV2 && !isLoadingKanbansLocal && categoryKanbans.length === 1) {
+            const kanban = categoryKanbans[0];
+            return {
+              key: `kanban-cat-${category.id}`,
+              label: formatKanbanTitle(kanban.title),
+              icon: "faTable" as const,
+              lucideIcon: category.icon || "Folder",
+              color: category.color || "#3B82F6",
+              href: `${basePath}/kanban?name=${kanban.identifier}&category=${category.identifier}`,
+              alert: false,
+              id: kanban.id || kanban.identifier,
+              count: kanban.openCount ?? 0,
+              lateCount: kanban.lateCount,
+              categoryRow: true,
+            };
+          }
 
           return {
             key: `kanban-cat-${category.id}`,
@@ -619,7 +705,8 @@ export function AppSidebar() {
                       href: `${basePath}/kanban?name=${kanban.identifier}&category=${category.identifier}`,
                       alert: false,
                       id: kanban.id || kanban.identifier,
-                      count: kanban.projectCount ?? 0,
+                      count: uiV2 ? (kanban.openCount ?? 0) : (kanban.projectCount ?? 0),
+                      lateCount: uiV2 ? kanban.lateCount : undefined,
                     }))),
             ],
           };
@@ -657,7 +744,8 @@ export function AppSidebar() {
                     href: `${basePath}/kanban?name=${kanban.identifier}`,
                     alert: false,
                     id: kanban.id || kanban.identifier,
-                    count: kanban.projectCount ?? 0,
+                    count: uiV2 ? (kanban.openCount ?? 0) : (kanban.projectCount ?? 0),
+                    lateCount: uiV2 ? kanban.lateCount : undefined,
                   }))),
           ],
         });
@@ -685,6 +773,7 @@ export function AppSidebar() {
       t,
       basePath,
       openCreateModal,
+      uiV2,
     ]
   );
 
@@ -774,6 +863,23 @@ export function AppSidebar() {
       return changed ? next : prev;
     });
   }, [isHydrated, pathname, searchParams, resolvedNavGroups]);
+
+  useEffect(() => {
+    if (!isHydrated || !uiV2 || !firstVisitRef.current) return;
+    if (resolvedNavGroups.length === 0) return;
+    firstVisitRef.current = false;
+    const search = searchParams.toString();
+    setCollapsedMenus((prev) => {
+      const next = { ...prev };
+      for (const group of navGroups) {
+        const active = group.items.some((item) =>
+          menuItemContainsPath(item, pathname, search)
+        );
+        if (!active && next[group.id] === undefined) next[group.id] = true;
+      }
+      return next;
+    });
+  }, [isHydrated, uiV2, resolvedNavGroups, navGroups, pathname, searchParams]);
 
   const displayTitle = useMemo(() => {
     if (siteData) {
@@ -1010,6 +1116,8 @@ export function AppSidebar() {
                                             lucideIcon={nestedItem.lucideIcon}
                                             fallbackIcon={nestedItem.icon}
                                             count={nestedItem.count}
+                                            lateCount={nestedItem.lateCount}
+                                            uiV2={uiV2}
                                           />
                                         </Link>
                                       )}
@@ -1024,12 +1132,28 @@ export function AppSidebar() {
                     );
                   }
 
+                  const isCategoryRow = Boolean(
+                    uiV2 && isKanbanMenu && subItem.categoryRow
+                  );
+                  const categoryRowActive =
+                    isCategoryRow && subItem.href ? isActive(subItem.href) : false;
                   return (
                     <SidebarMenuSubItem
                       key={
                         subItem.id ||
                         subItem.href ||
                         `${subItem.label}-${index}`
+                      }
+                      className={cn(
+                        isCategoryRow && NAV_CATEGORY_FRAME,
+                        categoryRowActive && NAV_CATEGORY_FRAME_ACTIVE
+                      )}
+                      style={
+                        isCategoryRow
+                          ? categoryRowActive
+                            ? NAV_CATEGORY_FRAME_ACTIVE_STYLE
+                            : NAV_CATEGORY_FRAME_STYLE
+                          : undefined
                       }
                     >
                       {subItem.customComponent ? (
@@ -1075,6 +1199,9 @@ export function AppSidebar() {
                                 lucideIcon={subItem.lucideIcon}
                                 fallbackIcon={subItem.icon}
                                 count={subItem.count}
+                                lateCount={subItem.lateCount}
+                                uiV2={uiV2}
+                                iconColor={isCategoryRow ? subItem.color : undefined}
                               />
                             </Link>
                           )}
@@ -1278,12 +1405,18 @@ export function AppSidebar() {
                   href={`${basePath}/timetracking`}
                   title={t("nav.hours")}
                   aria-label={t("nav.hours")}
-                  className="rounded-xl p-2 text-[hsl(var(--sidebar-foreground)/0.7)] transition-colors hover:bg-[hsl(var(--sidebar-card-strong))] hover:text-[hsl(var(--sidebar-foreground))] dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
+                  className={cn(
+                    uiV2 && "fdm-v2-footer-link",
+                    "rounded-xl p-2 text-[hsl(var(--sidebar-foreground)/0.7)] transition-colors hover:bg-[hsl(var(--sidebar-card-strong))] hover:text-[hsl(var(--sidebar-foreground))] dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
+                  )}
                 >
                   <FontAwesomeIcon
                     icon={faClock}
                     className="h-5 w-5"
                   />
+                  {uiV2 && state !== "collapsed" ? (
+                    <span className="fdm-v2-footer-label">{t("nav.hours")}</span>
+                  ) : null}
                 </Link>
               )}
               {enabledModules.some((m) => m.name === "errortracking") && (
@@ -1291,12 +1424,18 @@ export function AppSidebar() {
                   href={`${basePath}/errortracking`}
                   title={t("nav.errors")}
                   aria-label={t("nav.errors")}
-                  className="rounded-xl p-2 text-[hsl(var(--sidebar-foreground)/0.7)] transition-colors hover:bg-[hsl(var(--sidebar-card-strong))] hover:text-[hsl(var(--sidebar-foreground))] dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
+                  className={cn(
+                    uiV2 && "fdm-v2-footer-link",
+                    "rounded-xl p-2 text-[hsl(var(--sidebar-foreground)/0.7)] transition-colors hover:bg-[hsl(var(--sidebar-card-strong))] hover:text-[hsl(var(--sidebar-foreground))] dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
+                  )}
                 >
                   <FontAwesomeIcon
                     icon={faExclamation}
                     className="h-5 w-5"
                   />
+                  {uiV2 && state !== "collapsed" ? (
+                    <span className="fdm-v2-footer-label">{t("nav.errors")}</span>
+                  ) : null}
                 </Link>
               )}
               {enabledModules.some((m) =>
@@ -1306,12 +1445,18 @@ export function AppSidebar() {
                   href={`${basePath}/reports`}
                   title={navLabels.reports}
                   aria-label={navLabels.reports}
-                  className="rounded-xl p-2 text-[hsl(var(--sidebar-foreground)/0.7)] transition-colors hover:bg-[hsl(var(--sidebar-card-strong))] hover:text-[hsl(var(--sidebar-foreground))] dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
+                  className={cn(
+                    uiV2 && "fdm-v2-footer-link",
+                    "rounded-xl p-2 text-[hsl(var(--sidebar-foreground)/0.7)] transition-colors hover:bg-[hsl(var(--sidebar-card-strong))] hover:text-[hsl(var(--sidebar-foreground))] dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
+                  )}
                 >
                   <FontAwesomeIcon
                     icon={faSquarePollVertical}
                     className="h-5 w-5"
                   />
+                  {uiV2 && state !== "collapsed" ? (
+                    <span className="fdm-v2-footer-label">{navLabels.reports}</span>
+                  ) : null}
                 </Link>
               )}
             </div>
