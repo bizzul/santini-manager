@@ -38,6 +38,7 @@ import {
 } from "@/lib/documenti/letterhead-field-catalog";
 import {
   DOCUMENT_TYPES,
+  getVisibleDocumentTypes,
   type DocumentTypeId,
 } from "@/lib/documenti/document-types";
 import {
@@ -97,6 +98,11 @@ const emptyConfig = (): DocumentTemplateConfig => ({
 const TESTI_TIPI: Array<{ tipo: "OFFERTA" | "CONFERMA"; label: string }> = [
   { tipo: "OFFERTA", label: "Offerta" },
   { tipo: "CONFERMA", label: "Conferma d'ordine" },
+];
+
+const TESTI_FATTURE: Array<{ tipo: "FATTURA_ACCONTO" | "FATTURA_FINALE"; label: string }> = [
+  { tipo: "FATTURA_ACCONTO", label: "Fattura d'acconto" },
+  { tipo: "FATTURA_FINALE", label: "Fattura finale" },
 ];
 
 const PLACEHOLDER_GUIDE = `Esempio placeholder:
@@ -515,10 +521,10 @@ export default function DocumentTemplateModal({
                           setActiveDocType(e.target.value as DocumentTypeId)
                         }
                       >
-                        {DOCUMENT_TYPES.map((t) => (
+                        {getVisibleDocumentTypes({ uiV2: showUiV2Fields, letterhead: true }).map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.label}
-                            {isDocumentTypeTemplateConfigured(config, t.id)
+                            {isDocumentTypeTemplateConfigured(config, t.id as DocumentTypeId)
                               ? " ✓"
                               : ""}
                           </option>
@@ -956,13 +962,17 @@ function TestiDocumentiFields({
   onChange: (next: TestiDocumentiTemplate) => void;
 }) {
   const testi = value ?? {};
-  const setTipo = (tipo: "OFFERTA" | "CONFERMA", key: keyof TestiDocumentoTipo, text: string) =>
+  const setTipo = (
+    tipo: "OFFERTA" | "CONFERMA" | "FATTURA_ACCONTO" | "FATTURA_FINALE",
+    key: keyof TestiDocumentoTipo,
+    text: string,
+  ) =>
     onChange({ ...testi, [tipo]: { ...(testi[tipo] ?? {}), [key]: text } });
 
   return (
     <div className="space-y-4 rounded-lg border p-4">
       <div className="space-y-1">
-        <p className="text-sm font-medium">Testi di offerta e conferma d&apos;ordine</p>
+        <p className="text-sm font-medium">Testi dei documenti</p>
         <p className="text-sm text-muted-foreground">
           Valgono per la nuova impaginazione dei PDF. Un campo vuoto usa il testo predefinito.
         </p>
@@ -1033,6 +1043,34 @@ function TestiDocumentiFields({
                   onChange={(e) => setTipo(tipo, "notaAccettazione", e.target.value)}
                 />
               </div>
+            </div>
+          </fieldset>
+        );
+      })}
+      {TESTI_FATTURE.map(({ tipo, label }) => {
+        const t = testi[tipo] ?? {};
+        const id = tipo.toLowerCase().replace("_", "-");
+        return (
+          <fieldset key={tipo} className="space-y-3">
+            <legend className="text-sm font-medium">{label}</legend>
+            <div className="space-y-2">
+              <Label htmlFor={`testi-${id}-apertura`}>Testo d&apos;apertura</Label>
+              <Textarea
+                id={`testi-${id}-apertura`}
+                rows={3}
+                placeholder="Vuoto: testo predefinito con numero e data della conferma d'ordine."
+                value={t.apertura ?? ""}
+                onChange={(e) => setTipo(tipo, "apertura", e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={`testi-${id}-chiusura`}>Frase di chiusura (sopra la polizza QR)</Label>
+              <Input
+                id={`testi-${id}-chiusura`}
+                placeholder="Vuoto: «Grazie per la fiducia.» e il telefono della ditta."
+                value={t.chiusura ?? ""}
+                onChange={(e) => setTipo(tipo, "chiusura", e.target.value)}
+              />
             </div>
           </fieldset>
         );

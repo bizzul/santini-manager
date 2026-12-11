@@ -27,6 +27,13 @@ jest.mock("@/lib/documenti/layout-v2/generate.server", () => ({
   generateLayoutV2DocumentBytes: jest.fn(async () => ({ bytes: new Uint8Array([3]), filename: "v2.pdf" })),
 }));
 jest.mock("@/lib/documenti-layout-settings.server", () => ({ getDocumentiLayoutV2EnabledForSite: jest.fn() }));
+jest.mock("@/lib/documenti/layout-v2/generate-fattura.server", () => ({
+  generateFatturaV2DocumentBytes: jest.fn(async () => ({
+    bytes: new Uint8Array([4]),
+    filename: "fattura-v2.pdf",
+    qrBillStatus: "added",
+  })),
+}));
 
 import { NextRequest } from "next/server";
 import { createClient, createServiceClient } from "@/utils/supabase/server";
@@ -38,6 +45,8 @@ import { generateLayoutV2DocumentBytes } from "@/lib/documenti/layout-v2/generat
 import { getDocumentiLayoutV2EnabledForSite } from "@/lib/documenti-layout-settings.server";
 import { chooseDocumentRenderer } from "@/lib/documenti/layout-v2/choose-renderer";
 import { GET } from "@/app/api/documenti/[id]/pdf/route";
+import { generateFatturaV2DocumentBytes } from "@/lib/documenti/layout-v2/generate-fattura.server";
+import { FatturaV2Error, MESSAGGIO_SENZA_CONFERMA } from "@/lib/documenti/layout-v2/fatture";
 
 function fakeServiceClient(tipo: string) {
   const doc = {
@@ -129,6 +138,27 @@ describe("rotta PDF: scelta del renderer", () => {
   });
 });
 
+describe("rotta PDF: fatture di UI v2", () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it.each(["FATTURA_ACCONTO", "FATTURA_FINALE"])("%s: renderer delle fatture v2, anche a flag spento", async (tipo) => {
+    const res = await callRoute(tipo, { flag: false, overlay: true });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("X-Fdm-Qr-Bill")).toBe("added");
+    expect(generateFatturaV2DocumentBytes).toHaveBeenCalledTimes(1);
+    expect(generateDocumentPdfBytes).not.toHaveBeenCalled();
+    expect(generatePdfmeDocumentBytes).not.toHaveBeenCalled();
+    expect(generateLayoutV2DocumentBytes).not.toHaveBeenCalled();
+  });
+
+  it("senza conferma definitiva: 422 con messaggio chiaro, nessun PDF", async () => {
+    jest.mocked(generateFatturaV2DocumentBytes).mockRejectedValueOnce(new FatturaV2Error(MESSAGGIO_SENZA_CONFERMA));
+    const res = await callRoute("FATTURA_ACCONTO", { flag: true, overlay: false });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ error: MESSAGGIO_SENZA_CONFERMA });
+  });
+});
+
 describe("chooseDocumentRenderer", () => {
   it("flag spento: sempre la scelta di oggi", () => {
     for (const tipo of ["OFFERTA", "CONFERMA", "FATTURA", "LETTERA_UFFICIALE"]) {
@@ -140,5 +170,12 @@ describe("chooseDocumentRenderer", () => {
     expect(chooseDocumentRenderer({ layoutV2Enabled: true, tipoDocumento: "OFFERTA", hasPdfmeOverlay: true })).toBe("v2");
     expect(chooseDocumentRenderer({ layoutV2Enabled: true, tipoDocumento: "CONFERMA", hasPdfmeOverlay: false })).toBe("v2");
     expect(chooseDocumentRenderer({ layoutV2Enabled: true, tipoDocumento: "FATTURA", hasPdfmeOverlay: true })).toBe("pdfme");
+  });
+  it("fatture di UI v2: sempre il renderer delle fatture v2", () => {
+    for (const tipo of ["FATTURA_ACCONTO", "FATTURA_FINALE"]) {
+      for (const layoutV2Enabled of [true, false]) {
+        expect(chooseDocumentRenderer({ layoutV2Enabled, tipoDocumento: tipo, hasPdfmeOverlay: true })).toBe("v2-fattura");
+      }
+    }
   });
 });

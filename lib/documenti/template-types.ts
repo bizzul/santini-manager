@@ -74,6 +74,8 @@ export interface TestiDocumentoTipo {
   notaAccettazione?: string;
   /** Solo offerta: validità, es. «30 giorni dalla data dell'offerta.». */
   validita?: string;
+  /** Solo fatture: frase di chiusura sopra la polizza QR. */
+  chiusura?: string;
 }
 
 export interface TestiDocumentiTemplate {
@@ -83,15 +85,17 @@ export interface TestiDocumentiTemplate {
   firmatario?: string;
   OFFERTA?: TestiDocumentoTipo;
   CONFERMA?: TestiDocumentoTipo;
+  FATTURA_ACCONTO?: TestiDocumentoTipo;
+  FATTURA_FINALE?: TestiDocumentoTipo;
 }
 
-export const TESTI_DOCUMENTI_TIPI = ["OFFERTA", "CONFERMA"] as const;
+export const TESTI_DOCUMENTI_TIPI = ["OFFERTA", "CONFERMA", "FATTURA_ACCONTO", "FATTURA_FINALE"] as const;
 
 function optionalTestiTipo(value: unknown): TestiDocumentoTipo | undefined {
   if (!value || typeof value !== "object") return undefined;
   const v = value as Record<string, unknown>;
   const out: TestiDocumentoTipo = {};
-  for (const key of ["apertura", "accettazione", "notaAccettazione", "validita"] as const) {
+  for (const key of ["apertura", "accettazione", "notaAccettazione", "validita", "chiusura"] as const) {
     const text = optionalTemplateText(v[key]);
     if (text) out[key] = text;
   }

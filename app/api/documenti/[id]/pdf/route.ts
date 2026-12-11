@@ -2,7 +2,6 @@ import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/utils/supabase/server";
 import { getSiteContext, getSiteContextFromDomain } from "@/lib/site-context";
-import type { DocumentTypeId } from "@/lib/documenti/document-types";
 import { getSiteDocumentTemplateForType } from "@/lib/documenti/get-site-document-template";
 import { generateDocumentPdfBytes } from "@/lib/documenti/generate-document-pdf";
 import { generatePdfmeDocumentBytes } from "@/lib/documenti/generate-pdfme-pdf";
@@ -18,6 +17,9 @@ import { chooseDocumentRenderer } from "@/lib/documenti/layout-v2/choose-rendere
 import { isLayoutV2DocType } from "@/lib/documenti/layout-v2/build-input";
 import { generateLayoutV2DocumentBytes } from "@/lib/documenti/layout-v2/generate.server";
 import { getDocumentiLayoutV2EnabledForSite } from "@/lib/documenti-layout-settings.server";
+import { isUiV2DocumentType, type AnyDocumentTypeId } from "@/lib/documenti/document-types";
+import { generateFatturaV2DocumentBytes } from "@/lib/documenti/layout-v2/generate-fattura.server";
+import { FatturaV2Error } from "@/lib/documenti/layout-v2/fatture";
 
 export async function GET(
   req: NextRequest,
@@ -89,7 +91,7 @@ export async function GET(
 
     const template = await getSiteDocumentTemplateForType(
       siteId,
-      doc.tipo_documento as DocumentTypeId,
+      doc.tipo_documento as AnyDocumentTypeId,
     );
 
     const documento: DocumentoArricchito = {
@@ -130,6 +132,75 @@ export async function GET(
       allegati: doc.allegati ?? [],
     };
 
+    // Salvataggio nello storage, percorsi del documento, copia nei documenti
+    // del progetto e risposta: uguale per tutti i renderer.
+    const storeAndRespond = async (
+      bytes: Uint8Array,
+      filename: string,
+      qrBillStatus: "added" | "skipped" | "error" | null,
+    ) => {
+      const storagePath = `${siteId}/documenti/${id}/${filename}`;
+
+      const { error: uploadError } = await serviceClient.storage
+        .from("documents")
+        .upload(storagePath, Buffer.from(bytes), {
+          contentType: "application/pdf",
+          upsert: true,
+        });
+
+      if (uploadError) {
+        throw new Error(uploadError.message);
+      }
+
+      const {
+        data: { publicUrl },
+      } = serviceClient.storage.from("documents").getPublicUrl(storagePath);
+
+      await updateDocumentPdfPaths(
+        serviceClient,
+        id,
+        siteId,
+        publicUrl,
+        storagePath,
+      );
+
+      if (siteDomain) {
+        revalidatePath(`/sites/${siteDomain}/documenti`);
+      }
+
+      if (doc.task_id) {
+        try {
+          await savePdfToProjectDocuments({
+            supabase: serviceClient,
+            siteId,
+            taskId: doc.task_id,
+            filename,
+            pdfBytes: bytes,
+          });
+        } catch (projectError) {
+          console.error(
+            "[DocumentiPDF] Salvataggio PDF nei documenti di progetto fallito:",
+            {
+              documentoId: id,
+              taskId: doc.task_id,
+              error:
+                projectError instanceof Error
+                  ? projectError.message
+                  : projectError,
+            },
+          );
+        }
+      }
+
+      return new NextResponse(Buffer.from(bytes), {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          ...(qrBillStatus ? { "X-Fdm-Qr-Bill": qrBillStatus } : {}),
+        },
+      });
+    };
+
     // Impaginazione v2 solo con il flag documenti_layout_v2_enabled e per i
     // tipi che la prevedono; altrimenti la scelta di oggi, invariata.
     const renderer = chooseDocumentRenderer({
@@ -139,6 +210,30 @@ export async function GET(
       tipoDocumento: doc.tipo_documento,
       hasPdfmeOverlay: hasPdfmeOverlay(template),
     });
+
+    // Fatture di UI v2: righe dalla conferma d'ordine, polizza QR nella
+    // pagina dei pagamenti. Senza conferma definitiva: errore, nessun PDF.
+    if (renderer === "v2-fattura" && isUiV2DocumentType(doc.tipo_documento)) {
+      try {
+        const fattura = await generateFatturaV2DocumentBytes({
+          supabase: serviceClient,
+          siteId,
+          doc: { ...doc, tipo_documento: doc.tipo_documento },
+          righe: righe ?? [],
+          template,
+          qrEnabled: await isFattureQrEnabledForSite(serviceClient, siteId),
+        });
+        return await storeAndRespond(fattura.bytes, fattura.filename, fattura.qrBillStatus);
+      } catch (error) {
+        if (error instanceof FatturaV2Error) {
+          return NextResponse.json(
+            { error: error.message, message: error.message, errors: [error.message] },
+            { status: 422 },
+          );
+        }
+        throw error;
+      }
+    }
 
     const { bytes: documentBytes, filename } =
       renderer === "v2" && isLayoutV2DocType(doc.tipo_documento)
@@ -221,66 +316,7 @@ export async function GET(
       }
     }
 
-    const storagePath = `${siteId}/documenti/${id}/${filename}`;
-
-    const { error: uploadError } = await serviceClient.storage
-      .from("documents")
-      .upload(storagePath, Buffer.from(bytes), {
-        contentType: "application/pdf",
-        upsert: true,
-      });
-
-    if (uploadError) {
-      throw new Error(uploadError.message);
-    }
-
-    const {
-      data: { publicUrl },
-    } = serviceClient.storage.from("documents").getPublicUrl(storagePath);
-
-    await updateDocumentPdfPaths(
-      serviceClient,
-      id,
-      siteId,
-      publicUrl,
-      storagePath,
-    );
-
-    if (siteDomain) {
-      revalidatePath(`/sites/${siteDomain}/documenti`);
-    }
-
-    if (doc.task_id) {
-      try {
-        await savePdfToProjectDocuments({
-          supabase: serviceClient,
-          siteId,
-          taskId: doc.task_id,
-          filename,
-          pdfBytes: bytes,
-        });
-      } catch (projectError) {
-        console.error(
-          "[DocumentiPDF] Salvataggio PDF nei documenti di progetto fallito:",
-          {
-            documentoId: id,
-            taskId: doc.task_id,
-            error:
-              projectError instanceof Error
-                ? projectError.message
-                : projectError,
-          },
-        );
-      }
-    }
-
-    return new NextResponse(Buffer.from(bytes), {
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        ...(qrBillStatus ? { "X-Fdm-Qr-Bill": qrBillStatus } : {}),
-      },
-    });
+    return await storeAndRespond(bytes, filename, qrBillStatus);
   } catch (error) {
     console.error("PDF generation failed:", error);
     const mapped = mapAiProviderError(error);
