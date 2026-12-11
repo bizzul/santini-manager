@@ -16,7 +16,7 @@ import { isLayoutV2DocType } from "@/lib/documenti/layout-v2/build-input";
 import { generateLayoutV2DocumentBytes } from "@/lib/documenti/layout-v2/generate.server";
 import { generateFatturaV2DocumentBytes } from "@/lib/documenti/layout-v2/generate-fattura.server";
 import { getDocumentiLayoutV2EnabledForSite } from "@/lib/documenti-layout-settings.server";
-import { isUiV2DocumentType } from "@/lib/documenti/document-types";
+import { isCommercialType, isUiV2DocumentType } from "@/lib/documenti/document-types";
 
 /** Riga di `documenti` (o la sua forma in memoria, senza id per l'anteprima). */
 export type PdfDocRow = {
@@ -108,6 +108,22 @@ function documentoFromRows(doc: PdfDocRow, righe: PdfRigaRow[]): DocumentoArricc
  * PDF del documento. `isQrEnabled` si chiede solo per le fatture (come oggi).
  * Errori `FatturaV2Error` (fattura senza conferma…) passano a chi chiama.
  */
+/** Nomi dei campi della prima pagina del modello pdfme (oggetto o lista). */
+function pdfmeFieldNames(template: DocumentTemplate): string[] {
+  const first = (template.pdfmeTemplate?.schemas?.[0] ?? null) as unknown;
+  if (Array.isArray(first)) return first.map((f) => String((f as { name?: string })?.name ?? ""));
+  return first && typeof first === "object" ? Object.keys(first) : [];
+}
+
+/**
+ * Lettera (tipo non commerciale) su un modello pdfme commerciale, senza il
+ * campo del testo: il PDF uscirebbe senza testo, con tabella e totali vuoti
+ * (e pdfme si ferma sulla tabella). In UI v2 si disegna col renderer classico.
+ */
+export function letteraSuModelloCommerciale(tipo: string, template: DocumentTemplate): boolean {
+  return !isCommercialType(tipo) && hasPdfmeOverlay(template) && !pdfmeFieldNames(template).includes("corpoTesto");
+}
+
 export async function renderDocumentPdf(args: {
   supabase: SupabaseClient;
   siteId: string;
@@ -115,6 +131,8 @@ export async function renderDocumentPdf(args: {
   righe: PdfRigaRow[];
   template: DocumentTemplate;
   isQrEnabled: () => Promise<boolean>;
+  /** Solo UI v2: lettere su un modello commerciale col renderer classico. */
+  uiV2?: boolean;
 }): Promise<RenderedDocumentPdf> {
   const { supabase, siteId, doc, righe, template } = args;
   const tipo = doc.tipo_documento;
@@ -122,7 +140,7 @@ export async function renderDocumentPdf(args: {
   const renderer = chooseDocumentRenderer({
     layoutV2Enabled: isLayoutV2DocType(tipo) ? await getDocumentiLayoutV2EnabledForSite(siteId) : false,
     tipoDocumento: tipo,
-    hasPdfmeOverlay: hasPdfmeOverlay(template),
+    hasPdfmeOverlay: hasPdfmeOverlay(template) && !(args.uiV2 && letteraSuModelloCommerciale(tipo, template)),
   });
 
   // Fatture di UI v2: righe e importi congelati nella fattura (o, per quelle

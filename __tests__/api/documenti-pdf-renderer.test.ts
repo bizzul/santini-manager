@@ -8,6 +8,7 @@
  */
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/utils/supabase/server", () => ({ createClient: jest.fn(), createServiceClient: jest.fn() }));
+jest.mock("@/lib/ui-version-settings.server", () => ({ getUiV2EnabledForSite: jest.fn(async () => false) }));
 jest.mock("@/lib/site-context", () => ({
   getSiteContext: jest.fn(),
   getSiteContextFromDomain: jest.fn(async () => ({ siteId: "site-zztest" })),

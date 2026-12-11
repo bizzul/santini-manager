@@ -109,6 +109,7 @@ export async function POST(req: NextRequest) {
       righe: righeRows,
       template,
       isQrEnabled: async () => false,
+      uiV2: true,
     });
 
     // Capitoli delle posizioni (categoria del prodotto), per raggrupparle nel
