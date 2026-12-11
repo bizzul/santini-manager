@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FDM UI v2 · Dashboard Produzione</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#101217}
+a{color:#9FB4C7}a:hover{color:#F8FAFC}
+button{font-family:Inter,system-ui,sans-serif;cursor:pointer}
+svg{flex:none}
+dl,dd{margin:0}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:12px;border-bottom:1px solid #060607;text-align:left;vertical-align:middle}
+.t thead th{background:#171A1F;color:#A3ABB8;font-weight:600;font-size:14px;white-space:nowrap}
+.t tbody th{font-weight:400}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t tfoot td,.t tfoot th{border-bottom:0;border-top:1px solid #060607;font-weight:600}
+.t th:first-child,.t td:first-child{padding-left:20px}
+.t th:last-child,.t td:last-child{padding-right:20px}
+</style>
+</head>
+<body>
+<!-- Mockup approvato l'11.12.2026. Dati inventati. Specifica di struttura, spaziature e testi: non è codice da copiare. -->
+<div style="min-height: 100vh; box-sizing: border-box; background: #101217; color: #F8FAFC; font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.4; font-variant-numeric: tabular-nums">
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 32px; background: #0B0D10; border-bottom: 1px solid #060607">
+<div style="display: flex; align-items: center; gap: 12px; min-width: 0">
+<button type="button" aria-label="Apri o chiudi il menù" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 0; background: transparent; color: #A3ABB8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+<span style="font-weight: 600">Dashboard</span>
+<span style="color: #8C95A3">/ Santini SA · Luca Ferrari</span>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; color: #A3ABB8; font-size: 15px">
+<span style="display: inline-flex; padding: 3px; border: 1px solid #2B303A; border-radius: 999px"><span style="padding: 4px 12px">Personale</span><span style="padding: 4px 12px; border-radius: 999px; background: #F8FAFC; color: #0F172A; font-weight: 600">Spazi</span></span>
+<span>Full Data Manager</span>
+<span>Esci</span>
+</div>
+</div>
+<div style="max-width: 1680px; margin: 0 auto; box-sizing: border-box; padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 260px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em">Dashboard · Produzione</h1>
+<p style="margin: 0; color: #A3ABB8">Carico dei reparti, termini e commesse nei calendari.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<span style="color: #A3ABB8; font-size: 15px">Dati delle 08:14</span>
+<button type="button" style="min-height: 44px; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; font-size: 16px; white-space: nowrap; padding: 0 14px; border: 1px solid #2B303A; background: #14171C; color: #F8FAFC; font-weight: 500">Ultimi 6 mesi</button>
+<button type="button" aria-label="Aggiorna i dati" style="width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid #2B303A; background: #14171C; color: #F8FAFC"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+</div>
+</div>
+<nav aria-label="Sezioni della dashboard" style="display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; background: #14171C; border: 1px solid #060607; border-radius: 12px"><a href="04-kanban-offerte.html" style="display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 8px; font-size: 16px; text-decoration: none; color: #A3ABB8; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>Overview</a><a href="Vendita.dc.html" style="display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 8px; font-size: 16px; text-decoration: none; color: #A3ABB8; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l2 10h10l2-7H7"/><circle cx="10" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg>Vendita</a><a href="#" style="display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 8px; font-size: 16px; text-decoration: none; color: #A3ABB8; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5V3h6v2M9 11h6M9 15h6"/></svg>AVOR</a><a href="Produzione.dc.html" aria-current="page" style="display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 8px; font-size: 16px; text-decoration: none; background: #2563EB; color: #FFFFFF; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10l5 3V10l5 3V6h4v14H4Z"/></svg>Produzione</a><a href="Fatturazione.dc.html" style="display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 8px; font-size: 16px; text-decoration: none; color: #A3ABB8; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/></svg>Fatturazione</a><a href="#" style="display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 8px; font-size: 16px; text-decoration: none; color: #A3ABB8; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 6a3 3 0 0 1 0 6M17 14a6 6 0 0 1 4 6"/></svg>Interni</a><a href="#" style="display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 8px; font-size: 16px; text-decoration: none; color: #A3ABB8; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8 12 4l8 4v8l-8 4-8-4V8Z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>Inventario</a><a href="#" style="display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 8px; font-size: 16px; text-decoration: none; color: #A3ABB8; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h8l8 8-8 8-8-8V4Z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg>Prodotti</a><a href="#" style="display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 8px; font-size: 16px; text-decoration: none; color: #A3ABB8; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="m8 11 8-4M8 13l8 4"/></svg>Integrazione</a></nav>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px"><a href="#" style="background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: #F8FAFC"><span style="display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #3B82F6"></span>1. Arredamento</span><span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 30px; font-weight: 600; line-height: 1.15">5</span><span style="font-size: 15px; color: #A3ABB8">commesse</span></span><span style="font-size: 15px">5 pezzi · CHF 48'925</span><span><span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(252,165,165,.3); background: rgba(239,68,68,.16); color: #FCA5A5; font-size: 14px; font-weight: 600; white-space: nowrap">2 oltre il termine</span></span></a><a href="#" style="background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: #F8FAFC"><span style="display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #d78847"></span>2. Porte</span><span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 30px; font-weight: 600; line-height: 1.15">4</span><span style="font-size: 15px; color: #A3ABB8">commesse</span></span><span style="font-size: 15px">63 pezzi · CHF 47'347</span><span><span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(252,165,165,.3); background: rgba(239,68,68,.16); color: #FCA5A5; font-size: 14px; font-weight: 600; white-space: nowrap">1 oltre il termine</span></span></a><a href="#" style="background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: #F8FAFC"><span style="display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #deec18"></span>3. Serramenti</span><span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 30px; font-weight: 600; line-height: 1.15">3</span><span style="font-size: 15px; color: #A3ABB8">commesse</span></span><span style="font-size: 15px">22 pezzi · CHF 35'500</span><span><span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(252,165,165,.3); background: rgba(239,68,68,.16); color: #FCA5A5; font-size: 14px; font-weight: 600; white-space: nowrap">3 oltre il termine</span></span></a><a href="#" style="background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: #F8FAFC"><span style="display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #bb3bf7"></span>4. Accessori</span><span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 30px; font-weight: 600; line-height: 1.15">11</span><span style="font-size: 15px; color: #A3ABB8">commesse</span></span><span style="font-size: 15px">24 pezzi · CHF 152'504</span><span><span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(252,165,165,.3); background: rgba(239,68,68,.16); color: #FCA5A5; font-size: 14px; font-weight: 600; white-space: nowrap">1 oltre il termine</span></span></a><a href="#" style="background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: #F8FAFC"><span style="display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #a5ea6c"></span>5. Posa</span><span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 30px; font-weight: 600; line-height: 1.15">39</span><span style="font-size: 15px; color: #A3ABB8">commesse</span></span><span style="font-size: 15px">400 pezzi · CHF 691'975</span><span><span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(253,224,71,.3); background: rgba(234,179,8,.16); color: #FDE047; font-size: 14px; font-weight: 600; white-space: nowrap">26 oltre la consegna</span></span></a></div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch"><section style="background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6); flex: 3 1 620px; min-width: 0"><div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #060607"><div style="display: flex; align-items: center; gap: 12px; min-width: 0"><div><h2 style="margin: 0; font-size: 18px; font-weight: 600">Commesse nei calendari</h2><p style="margin: 2px 0 0; color: #A3ABB8; font-size: 14px">Per categoria di prodotto, su Produzione, Posa e Service</p></div></div><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><a href="#" style="font-size: 15px; font-weight: 600">Apri i calendari</a></div></div><div style="overflow-x: auto"><table class="t" style="width: 100%; min-width: 620px; font-size: 16px">
+<thead>
+<tr>
+<th scope="col" style="width: 28%">Categoria</th>
+<th scope="col" style="width: 24%">Settimana scorsa · S49</th>
+<th scope="col" style="width: 24%">Questa settimana · S50</th>
+<th scope="col" style="width: 24%">Prossima settimana · S51</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #deec18"></span>Serramenti</div></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">8</span><span style="color: #A3ABB8; font-size: 14px">Produzione 8</span></div></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">4</span><span style="color: #A3ABB8; font-size: 14px">Produzione 4</span></div></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">1</span><span style="color: #A3ABB8; font-size: 14px">Produzione 1</span></div></td>
+</tr>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #d78847"></span>Porte</div></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">4</span><span style="color: #A3ABB8; font-size: 14px">Produzione 4</span></div></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">2</span><span style="color: #A3ABB8; font-size: 14px">Produzione 1 · Service 1</span></div></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">2</span><span style="color: #A3ABB8; font-size: 14px">Produzione 2</span></div></td>
+</tr>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #3B82F6"></span>Arredamento</div></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">2</span><span style="color: #A3ABB8; font-size: 14px">Produzione 2</span></div></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">4</span><span style="color: #A3ABB8; font-size: 14px">Produzione 2 · Service 2</span></div></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">2</span><span style="color: #A3ABB8; font-size: 14px">Produzione 2</span></div></td>
+</tr>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #bb3bf7"></span>Accessori</div></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">3</span><span style="color: #A3ABB8; font-size: 14px">Produzione 3</span></div></td>
+<td><span style="color: #8C95A3">Nessuna</span></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">1</span><span style="color: #A3ABB8; font-size: 14px">Produzione 1</span></div></td>
+</tr>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #3bf75a"></span>Service</div></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">2</span><span style="color: #A3ABB8; font-size: 14px">Produzione 1 · Service 1</span></div></td>
+<td><span style="color: #8C95A3">Nessuna</span></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">1</span><span style="color: #A3ABB8; font-size: 14px">Service 1</span></div></td>
+</tr>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #8C95A3"></span>Senza categoria</div></th>
+<td><span style="color: #8C95A3">Nessuna</span></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">1</span><span style="color: #A3ABB8; font-size: 14px">Produzione 1</span></div></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">1</span><span style="color: #A3ABB8; font-size: 14px">Produzione 1</span></div></td>
+</tr>
+</tbody>
+<tfoot><tr>
+<td>Totale commesse</td>
+<td>19</td>
+<td>11</td>
+<td>8</td>
+</tr></tfoot>
+</table></div></section><section style="background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6); flex: 2 1 440px; min-width: 0"><div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #060607"><div style="display: flex; align-items: center; gap: 12px; min-width: 0"><div><h2 style="margin: 0; font-size: 18px; font-weight: 600">Carico per categoria</h2><p style="margin: 2px 0 0; color: #A3ABB8; font-size: 14px">Commesse attive in ufficio tecnico e produzione</p></div></div><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"></div></div><div style="overflow-x: auto"><table class="t" style="width: 100%; min-width: 420px; font-size: 16px">
+<thead>
+<tr>
+<th scope="col" style="width: 36%">Categoria</th>
+<th scope="col" style="width: 18%; text-align: right">Commesse</th>
+<th scope="col" style="width: 28%">Quota</th>
+<th scope="col" style="width: 18%; text-align: right">Pezzi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #deec18"></span>Serramenti</div></th>
+<td style="text-align: right">22</td>
+<td><span style="display: block; height: 10px; border-radius: 5px; background: #2B303A; overflow: hidden"><span style="display: block; width: 100.0%; height: 100%; border-radius: 5px; background: #deec18"></span></span></td>
+<td style="text-align: right">193</td>
+</tr>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #3B82F6"></span>Arredamento</div></th>
+<td style="text-align: right">18</td>
+<td><span style="display: block; height: 10px; border-radius: 5px; background: #2B303A; overflow: hidden"><span style="display: block; width: 81.8%; height: 100%; border-radius: 5px; background: #3B82F6"></span></span></td>
+<td style="text-align: right">81</td>
+</tr>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #d78847"></span>Porte</div></th>
+<td style="text-align: right">17</td>
+<td><span style="display: block; height: 10px; border-radius: 5px; background: #2B303A; overflow: hidden"><span style="display: block; width: 77.3%; height: 100%; border-radius: 5px; background: #d78847"></span></span></td>
+<td style="text-align: right">221</td>
+</tr>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #bb3bf7"></span>Accessori</div></th>
+<td style="text-align: right">12</td>
+<td><span style="display: block; height: 10px; border-radius: 5px; background: #2B303A; overflow: hidden"><span style="display: block; width: 54.5%; height: 100%; border-radius: 5px; background: #bb3bf7"></span></span></td>
+<td style="text-align: right">153</td>
+</tr>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #8C95A3"></span>Senza categoria</div></th>
+<td style="text-align: right">9</td>
+<td><span style="display: block; height: 10px; border-radius: 5px; background: #2B303A; overflow: hidden"><span style="display: block; width: 40.9%; height: 100%; border-radius: 5px; background: #8C95A3"></span></span></td>
+<td style="text-align: right">8</td>
+</tr>
+<tr>
+<th scope="row"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: #3bf75a"></span>Service</div></th>
+<td style="text-align: right">3</td>
+<td><span style="display: block; height: 10px; border-radius: 5px; background: #2B303A; overflow: hidden"><span style="display: block; width: 13.6%; height: 100%; border-radius: 5px; background: #3bf75a"></span></span></td>
+<td style="text-align: right">3</td>
+</tr>
+</tbody>
+<tfoot><tr>
+<td>Totale</td>
+<td style="text-align: right">81</td>
+<td><br></td>
+<td style="text-align: right">659</td>
+</tr></tfoot>
+</table></div></section></div>
+<section style="background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6); padding: 0; "><div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #060607"><div style="display: flex; align-items: center; gap: 12px; min-width: 0"><div><h2 style="margin: 0; font-size: 18px; font-weight: 600">Commesse oltre il termine di produzione</h2><p style="margin: 2px 0 0; color: #A3ABB8; font-size: 14px">7 commesse: le prime 4 per ritardo</p></div></div><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><a href="#" style="font-size: 15px; font-weight: 600">Vedi tutte le 7</a></div></div><div style="overflow-x: auto"><table class="t" style="width: 100%; min-width: 1040px; font-size: 16px">
+<thead>
+<tr>
+<th scope="col" style="width: 10%">Commessa</th>
+<th scope="col" style="width: 28%">Cliente e oggetto</th>
+<th scope="col" style="width: 20%">Reparto</th>
+<th scope="col" style="width: 16%">Termine di produzione</th>
+<th scope="col" style="width: 12%">Consegna</th>
+<th scope="col" style="width: 14%; text-align: right">Azioni</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row"><a href="#" style="font-weight: 600; text-decoration: none; color: #F8FAFC; white-space: nowrap">26-377</a></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">Impresa Costruzioni Rezzonico SA</span><span style="color: #A3ABB8; font-size: 14px">Palazzina Ai Ronchi</span></div></td>
+<td><span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(147,197,253,.3); background: rgba(59,130,246,.16); color: #93C5FD; font-size: 14px; font-weight: 600; white-space: nowrap">3. Serramenti · Finitura</span></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 400">09.12.2026</span><span style="color: #A3ABB8; font-size: 14px"><span style="color: #FCA5A5; font-weight: 600">da 2 giorni</span></span></div></td>
+<td>18.12.2026</td>
+<td style="text-align: right"><div style="display: inline-flex; gap: 6px; align-items: center"><button type="button" style="min-height: 36px; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; font-size: 16px; white-space: nowrap; padding: 0 14px; border: 1px solid #2B303A; background: #14171C; color: #F8FAFC; font-weight: 500; font-size: 15px">Nuovo termine</button><button type="button" aria-label="Altre azioni per 26-377" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 0; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row"><a href="#" style="font-weight: 600; text-decoration: none; color: #F8FAFC; white-space: nowrap">26-362</a></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">Studio Ferrari Architetti Sagl</span><span style="color: #A3ABB8; font-size: 14px">Residenza Al Parco</span></div></td>
+<td><span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(147,197,253,.3); background: rgba(59,130,246,.16); color: #93C5FD; font-size: 14px; font-weight: 600; white-space: nowrap">3. Serramenti · CNC</span></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 400">04.12.2026</span><span style="color: #A3ABB8; font-size: 14px"><span style="color: #FCA5A5; font-weight: 600">da 7 giorni</span></span></div></td>
+<td>22.12.2026</td>
+<td style="text-align: right"><div style="display: inline-flex; gap: 6px; align-items: center"><button type="button" style="min-height: 36px; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; font-size: 16px; white-space: nowrap; padding: 0 14px; border: 1px solid #2B303A; background: #14171C; color: #F8FAFC; font-weight: 500; font-size: 15px">Nuovo termine</button><button type="button" aria-label="Altre azioni per 26-362" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 0; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row"><a href="#" style="font-weight: 600; text-decoration: none; color: #F8FAFC; white-space: nowrap">26-349</a></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">Gianinazzi Marta</span><span style="color: #A3ABB8; font-size: 14px">Rustico a Sobrio</span></div></td>
+<td><span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(147,197,253,.3); background: rgba(59,130,246,.16); color: #93C5FD; font-size: 14px; font-weight: 600; white-space: nowrap">1. Arredamento · Montaggio</span></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 400">02.12.2026</span><span style="color: #A3ABB8; font-size: 14px"><span style="color: #FCA5A5; font-weight: 600">da 9 giorni</span></span></div></td>
+<td>15.01.2027</td>
+<td style="text-align: right"><div style="display: inline-flex; gap: 6px; align-items: center"><button type="button" style="min-height: 36px; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; font-size: 16px; white-space: nowrap; padding: 0 14px; border: 1px solid #2B303A; background: #14171C; color: #F8FAFC; font-weight: 500; font-size: 15px">Nuovo termine</button><button type="button" aria-label="Altre azioni per 26-349" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 0; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row"><a href="#" style="font-weight: 600; text-decoration: none; color: #F8FAFC; white-space: nowrap">26-340</a></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">Albergo Stella Alpina SA</span><span style="color: #A3ABB8; font-size: 14px">Camere secondo piano</span></div></td>
+<td><span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(147,197,253,.3); background: rgba(59,130,246,.16); color: #93C5FD; font-size: 14px; font-weight: 600; white-space: nowrap">2. Porte · Prep.</span></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 400">30.11.2026</span><span style="color: #A3ABB8; font-size: 14px"><span style="color: #FCA5A5; font-weight: 600">da 11 giorni</span></span></div></td>
+<td>16.12.2026</td>
+<td style="text-align: right"><div style="display: inline-flex; gap: 6px; align-items: center"><button type="button" style="min-height: 36px; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; font-size: 16px; white-space: nowrap; padding: 0 14px; border: 1px solid #2B303A; background: #14171C; color: #F8FAFC; font-weight: 500; font-size: 15px">Nuovo termine</button><button type="button" aria-label="Altre azioni per 26-340" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 0; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></td>
+</tr>
+</tbody>
+</table></div></section>
+</div>
+</div>
+</body>
+</html>

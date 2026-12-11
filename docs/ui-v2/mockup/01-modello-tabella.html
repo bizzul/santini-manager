@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FDM UI v2 · Modello pagina a tabella</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#101217}
+a{color:#F8FAFC}a:hover{color:#9FB4C7}
+button{font-family:Inter,system-ui,sans-serif;cursor:pointer}
+svg{flex:none}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:8px 12px;border-bottom:1px solid #060607;text-align:left;vertical-align:middle}
+.t tbody th,.t tbody td{height:28px}
+.t tbody tr:hover>th,.t tbody tr:hover>td{background:#22262E}
+.t thead th{background:#171A1F;color:#A3ABB8;font-weight:600;font-size:14px;white-space:nowrap}
+.t tbody th{font-weight:400}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</head>
+<body>
+<!-- Mockup approvato l'11.12.2026. Dati inventati. Specifica di struttura, spaziature e testi: non è codice da copiare. -->
+<div style="min-height: 100vh; box-sizing: border-box; background: #101217; color: #F8FAFC; font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.4; font-variant-numeric: tabular-nums">
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 32px; background: #0B0D10; border-bottom: 1px solid #060607">
+<div style="display: flex; align-items: center; gap: 12px; min-width: 0">
+<button type="button" aria-label="Apri o chiudi il menù" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+<span style="font-weight: 600">Progetti</span>
+<span style="color: #8C95A3">/ Santini SA · Luca Ferrari</span>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; color: #A3ABB8; font-size: 15px">
+<span style="display: inline-flex; padding: 3px; border: 1px solid #2B303A; border-radius: 999px"><span style="padding: 4px 12px">Personale</span><span style="padding: 4px 12px; border-radius: 999px; background: #F8FAFC; color: #0F172A; font-weight: 600">Spazi</span></span>
+<span>Full Data Manager</span>
+<span>Esci</span>
+</div>
+</div>
+
+<div style="max-width: 1680px; margin: 0 auto; box-sizing: border-box; padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 260px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em">Progetti</h1>
+<span style="color: #A3ABB8; font-size: 15px">450 attivi · 604 in totale</span>
+</div>
+<p style="margin: 0; color: #A3ABB8">Offerte, lavori e fatture dello spazio.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+
+<button type="button" style="min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #2B303A; border-radius: 8px; background: #14171C; color: #F8FAFC; font-size: 16px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Esporta</button>
+<button type="button" aria-label="Detta un nuovo progetto" style="width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #2B303A; border-radius: 8px; background: #14171C; color: #F8FAFC"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<button type="button" style="min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 8px; background: #F8FAFC; color: #0F172A; font-size: 16px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Aggiungi progetto</button>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+<div style="padding: 14px 16px; background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6)">
+<div style="font-size: 26px; font-weight: 600; letter-spacing: -0.01em">61</div>
+<div style="color: #A3ABB8; font-size: 14px">Lavori attivi · CHF 257'327</div>
+</div>
+<div style="padding: 14px 16px; background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6)">
+<div style="font-size: 26px; font-weight: 600; letter-spacing: -0.01em; color: #FCA5A5">39</div>
+<div style="color: #A3ABB8; font-size: 14px">Lavori con consegna scaduta</div>
+</div>
+<div style="padding: 14px 16px; background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6)">
+<div style="font-size: 26px; font-weight: 600; letter-spacing: -0.01em">247</div>
+<div style="color: #A3ABB8; font-size: 14px">Offerte aperte · CHF 5,55 mio</div>
+</div>
+<div style="padding: 14px 16px; background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6)">
+<div style="font-size: 26px; font-weight: 600; letter-spacing: -0.01em; color: #FCD34D">137</div>
+<div style="color: #A3ABB8; font-size: 14px">Senza data di consegna</div>
+</div>
+</div>
+
+<div style="background: #1B1E24; border: 1px solid #060607; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -14px rgba(0,0,0,.6); overflow: hidden">
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #060607">
+<div role="group" aria-label="Tipo" style="display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: #0D0E0F; border-radius: 10px">
+<button type="button" aria-pressed="true" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 7px; background: #F8FAFC; color: #0F172A; font-size: 15px; font-weight: 600">Tutti <span style="font-weight: 500; opacity: .7">450</span></button>
+<button type="button" aria-pressed="false" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: #A3ABB8; font-size: 15px; font-weight: 500">Offerte 247</button>
+<button type="button" aria-pressed="false" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: #A3ABB8; font-size: 15px; font-weight: 500">Lavori 61</button>
+<button type="button" aria-pressed="false" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: #A3ABB8; font-size: 15px; font-weight: 500">Fatture 127</button>
+<button type="button" aria-pressed="false" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: #A3ABB8; font-size: 15px; font-weight: 500">Interni 15</button>
+</div>
+<button type="button" aria-pressed="false" style="min-height: 40px; padding: 0 12px; border: 1px solid #2B303A; border-radius: 8px; background: transparent; color: #A3ABB8; font-size: 15px; font-weight: 500">Archiviati 154</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid #060607">
+<label style="position: relative; display: flex; align-items: center; flex: 1 1 280px; max-width: 380px">
+<span style="position: absolute; left: 12px; display: inline-flex; color: #8C95A3"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+<input type="search" aria-label="Cerca nei progetti" placeholder="Cerca per codice, cliente, oggetto, CAP…" style="width: 100%; box-sizing: border-box; height: 40px; padding: 0 12px 0 36px; border: 1px solid #2B303A; border-radius: 8px; background: #0D0E0F; color: #F8FAFC; font: 400 16px Inter, sans-serif">
+</label>
+<button type="button" style="min-height: 40px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #9FB4C7; border-radius: 8px; background: rgba(159,180,199,.12); color: #F8FAFC; font-size: 15px; font-weight: 500"><span style="width: 8px; height: 8px; border-radius: 50%; background: #d78847"></span>Categoria: Porte<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+<button type="button" style="min-height: 40px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #2B303A; border-radius: 8px; background: #14171C; color: #F8FAFC; font-size: 15px; font-weight: 500">Kanban<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<button type="button" style="min-height: 40px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #2B303A; border-radius: 8px; background: #14171C; color: #F8FAFC; font-size: 15px; font-weight: 500">Consegna<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<button type="button" style="min-height: 40px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border: 1px dashed #2B303A; border-radius: 8px; background: transparent; color: #A3ABB8; font-size: 15px; font-weight: 500"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Filtro</button>
+<button type="button" style="min-height: 40px; padding: 0 8px; border: 0; background: transparent; color: #9FB4C7; font-size: 15px; font-weight: 500">Azzera filtri</button>
+<span style="flex: 1 1 0"></span>
+<span style="color: #A3ABB8; font-size: 15px">38 risultati</span>
+<button type="button" style="min-height: 40px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #2B303A; border-radius: 8px; background: #14171C; color: #F8FAFC; font-size: 15px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M10 5v14M15 5v14"/></svg>Colonne</button>
+</div>
+
+<div style="overflow-x: auto">
+<table class="t" style="width: 100%; min-width: 1040px; font-size: 16px">
+<thead>
+<tr>
+<th scope="col" style="width: 4%"><input type="checkbox" aria-label="Seleziona tutte le righe" style="width: 16px; height: 16px; accent-color: #9FB4C7"></th>
+<th scope="col" style="width: 10%"><span style="display: inline-flex; align-items: center; gap: 6px; color: #F8FAFC">Codice<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14m0 0-5-5m5 5 5-5"/></svg></span></th>
+<th scope="col" style="width: 24%">Cliente e oggetto</th>
+<th scope="col" style="width: 18%">Prodotto</th>
+<th scope="col" style="width: 15%">Stato</th>
+<th scope="col" style="width: 11%">Consegna</th>
+<th scope="col" style="width: 9%; text-align: right">Valore CHF</th>
+<th scope="col" style="width: 9%; text-align: right">Azioni</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><input type="checkbox" aria-label="Seleziona 26-412" style="width: 16px; height: 16px; accent-color: #9FB4C7"></td>
+<th scope="row"><a href="#" style="font-weight: 600; text-decoration: none">26-412</a></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">Bernasconi Luca</span><span style="color: #A3ABB8; font-size: 14px">Casa a Gudo · 6515</span></div></td>
+<td><div style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #d78847"></span>Porta d'entrata</div></td>
+<td><span style="display: inline-flex; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(147,197,253,.25); background: rgba(59,130,246,.16); color: #93C5FD; font-size: 14px; font-weight: 600; white-space: nowrap">Posa · Pianificata</span></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px"><span>18.12.2026</span><span style="color: #A3ABB8; font-size: 14px">tra 7 giorni</span></div></td>
+<td style="text-align: right">8'450.00</td>
+<td style="text-align: right"><div style="display: inline-flex; gap: 2px"><button type="button" aria-label="Modifica 26-412" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg></button><button type="button" aria-label="Altre azioni per 26-412" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></td>
+</tr>
+<tr>
+<td style="background: rgba(159,180,199,.08)"><input type="checkbox" checked aria-label="Seleziona 26-398-OFF" style="width: 16px; height: 16px; accent-color: #9FB4C7"></td>
+<th scope="row" style="background: rgba(159,180,199,.08)"><a href="#" style="font-weight: 600; text-decoration: none">26-398-OFF</a></th>
+<td style="background: rgba(159,180,199,.08)"><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">Studio Ferrari Architetti Sagl</span><span style="color: #A3ABB8; font-size: 14px">Residenza Al Parco, mapp. 412 · 6900</span></div></td>
+<td style="background: rgba(159,180,199,.08)"><div style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #d78847"></span>Porta interna</div></td>
+<td style="background: rgba(159,180,199,.08)"><span style="display: inline-flex; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(252,211,77,.25); background: rgba(245,158,11,.16); color: #FCD34D; font-size: 14px; font-weight: 600; white-space: nowrap">Offerte · Inviata</span></td>
+<td style="background: rgba(159,180,199,.08)"><span style="color: #8C95A3">Non definita</span></td>
+<td style="background: rgba(159,180,199,.08); text-align: right">42'800.00</td>
+<td style="background: rgba(159,180,199,.08); text-align: right"><div style="display: inline-flex; gap: 2px"><button type="button" aria-label="Modifica 26-398-OFF" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg></button><button type="button" aria-label="Altre azioni per 26-398-OFF" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></td>
+</tr>
+<tr>
+<td><input type="checkbox" aria-label="Seleziona 26-377" style="width: 16px; height: 16px; accent-color: #9FB4C7"></td>
+<th scope="row"><a href="#" style="font-weight: 600; text-decoration: none">26-377</a></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">Impresa Costruzioni Rezzonico SA</span><span style="color: #A3ABB8; font-size: 14px">Palazzina Ai Ronchi · 6512</span></div></td>
+<td><div style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #d78847"></span>Porta locale tecnico</div></td>
+<td><span style="display: inline-flex; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(147,197,253,.25); background: rgba(59,130,246,.16); color: #93C5FD; font-size: 14px; font-weight: 600; white-space: nowrap">AVOR · Elaborazione</span></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px"><span>09.12.2026</span><span style="color: #FCA5A5; font-size: 14px; font-weight: 600">in ritardo di 2 giorni</span></div></td>
+<td style="text-align: right">12'300.00</td>
+<td style="text-align: right"><div style="display: inline-flex; gap: 2px"><button type="button" aria-label="Modifica 26-377" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg></button><button type="button" aria-label="Altre azioni per 26-377" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></td>
+</tr>
+<tr>
+<td><input type="checkbox" aria-label="Seleziona 26-351-FATT" style="width: 16px; height: 16px; accent-color: #9FB4C7"></td>
+<th scope="row"><a href="#" style="font-weight: 600; text-decoration: none">26-351-FATT</a></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">Albergo Stella Alpina SA</span><span style="color: #A3ABB8; font-size: 14px">Camere secondo piano · 6780</span></div></td>
+<td><div style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #d78847"></span>Porta interna</div></td>
+<td><span style="display: inline-flex; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(196,181,253,.25); background: rgba(139,92,246,.16); color: #C4B5FD; font-size: 14px; font-weight: 600; white-space: nowrap">Fatture · Inviata</span></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px"><span>30.11.2026</span><span style="color: #A3ABB8; font-size: 14px">consegnato</span></div></td>
+<td style="text-align: right">6'120.00</td>
+<td style="text-align: right"><div style="display: inline-flex; gap: 2px"><button type="button" aria-label="Modifica 26-351-FATT" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg></button><button type="button" aria-label="Altre azioni per 26-351-FATT" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></td>
+</tr>
+<tr>
+<td><input type="checkbox" aria-label="Seleziona 26-322-FATT" style="width: 16px; height: 16px; accent-color: #9FB4C7"></td>
+<th scope="row"><a href="#" style="font-weight: 600; text-decoration: none">26-322-FATT</a></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">Garage Monti Sagl</span><span style="color: #A3ABB8; font-size: 14px">Ufficio e ricezione · 6500</span></div></td>
+<td><div style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #d78847"></span>Porta d'entrata</div></td>
+<td><span style="display: inline-flex; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(110,231,183,.25); background: rgba(16,185,129,.16); color: #6EE7B7; font-size: 14px; font-weight: 600; white-space: nowrap">Fatture · Pagata</span></td>
+<td><div style="display: flex; flex-direction: column; gap: 2px"><span>12.11.2026</span><span style="color: #A3ABB8; font-size: 14px">consegnato</span></div></td>
+<td style="text-align: right">3'240.00</td>
+<td style="text-align: right"><div style="display: inline-flex; gap: 2px"><button type="button" aria-label="Modifica 26-322-FATT" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg></button><button type="button" aria-label="Altre azioni per 26-322-FATT" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></td>
+</tr>
+<tr>
+<td><input type="checkbox" aria-label="Seleziona 26-318-OFF" style="width: 16px; height: 16px; accent-color: #9FB4C7"></td>
+<th scope="row"><a href="#" style="font-weight: 600; text-decoration: none">26-318-OFF</a></th>
+<td><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">Gianinazzi Marta</span><span style="color: #A3ABB8; font-size: 14px">Rustico a Sobrio · 6749</span></div></td>
+<td><div style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #d78847"></span>Porta scorrevole</div></td>
+<td><span style="display: inline-flex; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(203,213,225,.2); background: rgba(100,116,139,.16); color: #CBD5E1; font-size: 14px; font-weight: 600; white-space: nowrap">Offerte · Bozza</span></td>
+<td><span style="color: #8C95A3">Non definita</span></td>
+<td style="text-align: right"><span style="color: #8C95A3">–</span></td>
+<td style="text-align: right"><div style="display: inline-flex; gap: 2px"><button type="button" aria-label="Modifica 26-318-OFF" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg></button><button type="button" aria-label="Altre azioni per 26-318-OFF" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A3ABB8"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 16px; border-top: 1px solid #060607; color: #A3ABB8; font-size: 15px">
+<span>1–25 di 38</span>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span>Righe per pagina</span>
+<button type="button" style="min-height: 36px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #2B303A; border-radius: 8px; background: #14171C; color: #F8FAFC; font-size: 15px">25<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<div style="display: flex; align-items: center; gap: 4px">
+<button type="button" aria-label="Pagina precedente" disabled style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #2B303A; border-radius: 8px; background: transparent; color: #8C95A3; opacity: .5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+<span style="padding: 0 8px; color: #F8FAFC">Pagina 1 di 2</span>
+<button type="button" aria-label="Pagina successiva" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #2B303A; border-radius: 8px; background: #14171C; color: #F8FAFC"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+</div>
+</div>
+</div>
+
+</div>
+
+<h2 style="margin: 24px 0 0; font-size: 18px; font-weight: 600">Stati e varianti</h2>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="color: #A3ABB8; font-size: 14px">Selezione multipla: la barra prende il posto dei filtri</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; background: #1B1E24; border: 1px solid #9FB4C7; border-radius: 12px">
+<span style="font-weight: 600">3 selezionati</span>
+<span style="color: #A3ABB8; font-size: 15px">su 38 · <a href="#" style="color: #9FB4C7">seleziona tutti i 38</a></span>
+<span style="flex: 1 1 0"></span>
+<button type="button" style="min-height: 40px; padding: 0 12px; border: 1px solid #2B303A; border-radius: 8px; background: #14171C; color: #F8FAFC; font-size: 15px; font-weight: 500">Archivia</button>
+<button type="button" style="min-height: 40px; padding: 0 12px; border: 1px solid #2B303A; border-radius: 8px; background: #14171C; color: #F8FAFC; font-size: 15px; font-weight: 500">Esporta selezione</button>
+<button type="button" style="min-height: 40px; padding: 0 12px; border: 1px solid rgba(252,165,165,.35); border-radius: 8px; background: rgba(239,68,68,.16); color: #FCA5A5; font-size: 15px; font-weight: 600">Elimina</button>
+<button type="button" style="min-height: 40px; padding: 0 8px; border: 0; background: transparent; color: #A3ABB8; font-size: 15px">Deseleziona</button>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="color: #A3ABB8; font-size: 14px">Vuoto: nessun dato ancora</span>
+<div style="min-height: 250px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: #1B1E24; border: 1px solid #060607; border-radius: 12px">
+<span style="width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: #14171C; color: #9FB4C7"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/></svg></span>
+<div style="font-weight: 600">Nessun progetto registrato</div>
+<div style="color: #A3ABB8; font-size: 15px">Crea il primo progetto o importa un elenco da CSV.</div>
+<button type="button" style="min-height: 40px; margin-top: 4px; padding: 0 14px; border: 0; border-radius: 8px; background: #F8FAFC; color: #0F172A; font-size: 15px; font-weight: 600">Aggiungi progetto</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="color: #A3ABB8; font-size: 14px">Nessun risultato: filtri attivi</span>
+<div style="min-height: 250px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: #1B1E24; border: 1px solid #060607; border-radius: 12px">
+<span style="width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: #14171C; color: #9FB4C7"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+<div style="font-weight: 600">Nessun risultato per «gudo»</div>
+<div style="color: #A3ABB8; font-size: 15px">Con Categoria: Porte e Tipo: Fatture. Negli archiviati ci sono 2 righe.</div>
+<button type="button" style="min-height: 40px; margin-top: 4px; padding: 0 14px; border: 1px solid #2B303A; border-radius: 8px; background: #14171C; color: #F8FAFC; font-size: 15px; font-weight: 500">Azzera filtri</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="color: #A3ABB8; font-size: 14px">Caricamento: righe segnaposto, testata già visibile</span>
+<div role="status" aria-label="Caricamento in corso" style="min-height: 250px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 20px; background: #1B1E24; border: 1px solid #060607; border-radius: 12px">
+<div style="display: flex; gap: 12px"><span style="width: 18%; height: 14px; border-radius: 6px; background: #30353F"></span><span style="width: 42%; height: 14px; border-radius: 6px; background: #30353F"></span><span style="width: 22%; height: 14px; border-radius: 6px; background: #30353F"></span></div>
+<div style="display: flex; gap: 12px"><span style="width: 18%; height: 14px; border-radius: 6px; background: #2A2E37"></span><span style="width: 34%; height: 14px; border-radius: 6px; background: #2A2E37"></span><span style="width: 26%; height: 14px; border-radius: 6px; background: #2A2E37"></span></div>
+<div style="display: flex; gap: 12px"><span style="width: 18%; height: 14px; border-radius: 6px; background: #30353F"></span><span style="width: 46%; height: 14px; border-radius: 6px; background: #30353F"></span><span style="width: 18%; height: 14px; border-radius: 6px; background: #30353F"></span></div>
+<div style="display: flex; gap: 12px"><span style="width: 18%; height: 14px; border-radius: 6px; background: #2A2E37"></span><span style="width: 38%; height: 14px; border-radius: 6px; background: #2A2E37"></span><span style="width: 24%; height: 14px; border-radius: 6px; background: #2A2E37"></span></div>
+<div style="display: flex; gap: 12px"><span style="width: 18%; height: 14px; border-radius: 6px; background: #30353F"></span><span style="width: 30%; height: 14px; border-radius: 6px; background: #30353F"></span><span style="width: 28%; height: 14px; border-radius: 6px; background: #30353F"></span></div>
+<div style="display: flex; gap: 12px"><span style="width: 18%; height: 14px; border-radius: 6px; background: #2A2E37"></span><span style="width: 44%; height: 14px; border-radius: 6px; background: #2A2E37"></span><span style="width: 20%; height: 14px; border-radius: 6px; background: #2A2E37"></span></div>
+<div style="display: flex; gap: 12px"><span style="width: 18%; height: 14px; border-radius: 6px; background: #30353F"></span><span style="width: 36%; height: 14px; border-radius: 6px; background: #30353F"></span><span style="width: 22%; height: 14px; border-radius: 6px; background: #30353F"></span></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="color: #A3ABB8; font-size: 14px">Errore: cosa è successo e come riprovare</span>
+<div role="alert" style="min-height: 250px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: #1B1E24; border: 1px solid rgba(252,165,165,.35); border-radius: 12px">
+<span style="width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: rgba(239,68,68,.16); color: #FCA5A5"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 10v4m0 3v.5"/></svg></span>
+<div style="font-weight: 600">Non riesco a caricare i progetti</div>
+<div style="color: #A3ABB8; font-size: 15px">La connessione al database non ha risposto. I dati non sono stati modificati.</div>
+<button type="button" style="min-height: 40px; margin-top: 4px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #2B303A; border-radius: 8px; background: #14171C; color: #F8FAFC; font-size: 15px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>Riprova</button>
+</div>
+</div>
+
+</div>
+
+</div>
+</div>
+</body>
+</html>
