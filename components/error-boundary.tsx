@@ -3,6 +3,7 @@
 import { Component, ReactNode } from "react";
 import { AlertTriangle, Headset, RefreshCw } from "lucide-react";
 import { openSupportWidget } from "@/lib/support/error-buffer";
+import { SHOW_SUPPORT_TICKETS } from "@/lib/feature-visibility";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -122,18 +123,20 @@ export function PageErrorFallback({ reset }: { reset?: () => void }) {
           <RefreshCw className="mr-2 h-4 w-4" />
           Ricarica pagina
         </Button>
-        <Button
-          variant="outline"
-          onClick={() =>
-            openSupportWidget({
-              source: "error_boundary",
-              query: "Si è verificato un errore inaspettato sulla pagina corrente.",
-            })
-          }
-        >
-          <Headset className="mr-2 h-4 w-4" />
-          Segnala questo errore
-        </Button>
+        {SHOW_SUPPORT_TICKETS ? (
+          <Button
+            variant="outline"
+            onClick={() =>
+              openSupportWidget({
+                source: "error_boundary",
+                query: "Si è verificato un errore inaspettato sulla pagina corrente.",
+              })
+            }
+          >
+            <Headset className="mr-2 h-4 w-4" />
+            Segnala questo errore
+          </Button>
+        ) : null}
         {reset && (
           <Button variant="outline" onClick={reset}>
             Riprova

@@ -241,6 +241,35 @@ describe("buildSiteNavigation", () => {
     );
   });
 
+  it("hides support tickets from the menu while the feature is off", () => {
+    const keysOf = (hiddenItemKeys?: string[]) =>
+      buildSiteNavigation({
+        basePath: "/sites/santini",
+        enabledModules: ALL_MODULES,
+        role: "admin",
+        t,
+        settingsHref: "/administration/sites/1/edit",
+        ...(hiddenItemKeys ? { hiddenItemKeys } : {}),
+      })
+        .find((group) => group.id === "configurazione")
+        ?.items.map((item) => item.key);
+    // Default: SHOW_SUPPORT_TICKETS = false in lib/feature-visibility.ts.
+    expect(keysOf()).toEqual(["categories", "settings"]);
+    // The definition is intact: switched back on, both items come back.
+    expect(keysOf([])).toEqual(["categories", "settings", "my-tickets", "support"]);
+  });
+
+  it("drops a group left empty by hidden items", () => {
+    const groups = buildSiteNavigation({
+      basePath: "/sites/santini",
+      enabledModules: ALL_MODULES,
+      role: "user",
+      t,
+      settingsHref: null,
+    });
+    expect(groups.find((group) => group.id === "configurazione")).toBeUndefined();
+  });
+
   it("collects open keys for a nested calendar route", () => {
     const groups = buildSiteNavigation({
       basePath: "/sites/santini",

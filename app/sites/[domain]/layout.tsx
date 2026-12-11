@@ -42,6 +42,7 @@ import { I18nProvider } from "@/components/i18n/i18n-provider";
 import { hasPersonalManagerCapability } from "@/lib/personal-manager/server-context";
 import { TimetrackingAppShell } from "@/components/layout/timetracking-app-shell";
 import { PWA_HOME_COOKIE } from "@/lib/pwa/home-mode";
+import { SHOW_SUPPORT_TICKETS } from "@/lib/feature-visibility";
 
 /**
  * Check if user has access to a specific site
@@ -285,7 +286,7 @@ export default async function SiteLayout({
                   {/* Global Kanban Modal */}
                   <GlobalKanbanModal />
                   <SupportErrorBuffer />
-                  <SupportWidget enabled={supportBotEnabled} />
+                  {SHOW_SUPPORT_TICKETS ? <SupportWidget enabled={supportBotEnabled} /> : null}
                 </MediaCaptureProvider>
               </I18nProvider>
             </ManagerGuideProvider>
