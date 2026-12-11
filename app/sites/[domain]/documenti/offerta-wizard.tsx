@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -35,7 +35,7 @@ import {
 } from "@/lib/documenti/offerta-template";
 import { ContestoStep } from "./contesto-step";
 import { DocumentReviewForm } from "./document-review-form";
-import { OW } from "./wizard-ui";
+import { OW, OW_V2, WizardTokensContext } from "./wizard-ui";
 import { getVisibleDocumentTypes } from "@/lib/documenti/document-types";
 import {
   draftWithCliente,
@@ -225,13 +225,14 @@ export function OffertaWizard({
 
   // Generatore v2: bozza del passo 1 e anteprima dei passi 1–2.
   const [draft, setDraft] = useState<GeneratoreDraftV2>(() => emptyDraftV2(initialDraft));
-  const isV2Step = uiV2Enabled && (passo === "impostazione" || passo === "posizioni");
+  // Anteprima a destra in tutti i passi del generatore v2 (1–4).
+  const isV2Step = uiV2Enabled;
   // Solo con UI v2 il wizard si ridisegna a ogni modifica (per l'anteprima).
   useWatch({ control: form.control, disabled: !uiV2Enabled });
   const watchedDoc = form.getValues();
   const documentoAnteprima: DocumentoArricchito | null = !isV2Step
     ? null
-    : passo === "posizioni"
+    : passo !== "impostazione"
       ? watchedDoc
       : {
           ...documentoVuoto(draftToBozza(draft) as BozzaPasso1),
@@ -245,7 +246,7 @@ export function OffertaWizard({
   const anteprima = useAnteprimaV2({
     domain,
     documento: documentoAnteprima,
-    taskId: passo === "posizioni" ? (bozza?.taskId ?? null) : draft.taskId,
+    taskId: passo === "impostazione" ? draft.taskId : (salvato.taskId ?? bozza?.taskId ?? null),
   });
   const showDiscount =
     getDocumentTypeConfig(tipoDocumento)?.showDiscount ?? true;
@@ -599,6 +600,17 @@ export function OffertaWizard({
     [passo, indiceCorrente, passiVisibili, vaiA],
   );
 
+  // v2, passi 3 e 4: stesse due colonne dei passi 1–2, stessa anteprima a
+  // destra, componenti con la scala del generatore v2.
+  const conAnteprimaV2 = (contenuto: ReactNode) =>
+    uiV2Enabled ? (
+      <WizardTokensContext.Provider value={OW_V2}>
+        <GeneratoreLayoutV2 preview={<AnteprimaDocumentoV2 state={anteprima} />}>{contenuto}</GeneratoreLayoutV2>
+      </WizardTokensContext.Provider>
+    ) : (
+      contenuto
+    );
+
   return (
     <div className="offerta-wizard text-[var(--ow-text)]">
       <div className="mb-5 flex flex-wrap items-center gap-3">
@@ -732,7 +744,7 @@ export function OffertaWizard({
         </Form>
       ) : null}
 
-      {passo === "contesto" ? (
+      {passo === "contesto" ? conAnteprimaV2(
         <Form {...form}>
         {pianoV2 && pianoCorrente ? (
           <div className="mb-5">
@@ -762,10 +774,10 @@ export function OffertaWizard({
           }
           onElabora={elabora}
         />
-        </Form>
+        </Form>,
       ) : null}
 
-      {passo === "verifica" ? (
+      {passo === "verifica" ? conAnteprimaV2(
         <DocumentReviewForm
           domain={domain}
           uiV2Enabled={uiV2Enabled}
@@ -787,7 +799,7 @@ export function OffertaWizard({
             toast({ description: "Offerta salvata." });
             onSaved?.();
           }}
-        />
+        />,
       ) : null}
 
       {uiV2Enabled ? (

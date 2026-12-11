@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { OW } from "./wizard-ui";
+import { useOW } from "./wizard-ui";
 
 /**
  * Condizioni commerciali del documento.
@@ -25,6 +25,7 @@ interface CondizioniStepProps {
 }
 
 export function CondizioniStep({ form }: CondizioniStepProps) {
+  const OW = useOW();
   return (
     <div className={`${OW.card} grid gap-3 md:grid-cols-2`}>
       <h2 className={`${OW.cardTitle} md:col-span-2`}>Condizioni e note</h2>

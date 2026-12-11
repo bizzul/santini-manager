@@ -56,7 +56,7 @@ import {
 } from "@/lib/documenti/parse-generate-api-response";
 import { RigheEditor } from "./righe-editor";
 import { CondizioniStep } from "./condizioni-step";
-import { OW } from "./wizard-ui";
+import { useOW, useWizardV2 } from "./wizard-ui";
 import { riepilogaCalcoli } from "@/components/documenti/riga-calcolo";
 
 interface DocumentReviewFormProps {
@@ -98,6 +98,9 @@ export function DocumentReviewForm({
   saveBlockedReason = null,
   extraSaveBody,
 }: DocumentReviewFormProps) {
+  const OW = useOW();
+  // Generatore v2: una colonna; l'anteprima è quella del generatore (a destra).
+  const v2 = useWizardV2();
   const { toast } = useToast();
   const router = useRouter();
   const [saveErrors, setSaveErrors] = useState<string[]>([]);
@@ -277,24 +280,30 @@ export function DocumentReviewForm({
         {/* Due colonne fisse 50/50 (stile inline: bypassa Tailwind) */}
         <div
           className="w-full"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            alignItems: "start",
-            gap: "1.5rem",
-          }}
+          style={
+            v2
+              ? { display: "block" }
+              : {
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  alignItems: "start",
+                  gap: "1.5rem",
+                }
+          }
         >
           {/* Colonna sinistra */}
           <div className="min-w-0 space-y-3" style={{ minWidth: 0 }}>
           <div className={OW.card}>
             <div className="mb-3 flex items-center justify-between gap-2">
               <h3 className={OW.cardTitle}>Destinatario</h3>
-              <MatchBadge
-                isNuovo={watched.destinatario?.isNuovo ?? true}
-                label={
-                  watched.destinatario?.isNuovo ? "Nuovo cliente" : undefined
-                }
-              />
+              {v2 ? null : (
+                <MatchBadge
+                  isNuovo={watched.destinatario?.isNuovo ?? true}
+                  label={
+                    watched.destinatario?.isNuovo ? "Nuovo cliente" : undefined
+                  }
+                />
+              )}
             </div>
             <div className="grid grid-cols-6 gap-x-3 gap-y-2.5">
                 <FormField
@@ -533,16 +542,18 @@ export function DocumentReviewForm({
             </div>
           </div>
 
-          <aside
-            className="w-full"
-            style={{ minWidth: 0, position: "sticky", top: "1rem" }}
-          >
-            <p className={`mb-2 ${OW.cardTitle}`}>Anteprima</p>
-            <DocumentPreview
-              documento={previewDocumento}
-              template={template}
-            />
-          </aside>
+          {v2 ? null : (
+            <aside
+              className="w-full"
+              style={{ minWidth: 0, position: "sticky", top: "1rem" }}
+            >
+              <p className={`mb-2 ${OW.cardTitle}`}>Anteprima</p>
+              <DocumentPreview
+                documento={previewDocumento}
+                template={template}
+              />
+            </aside>
+          )}
         </div>
       </form>
     </Form>

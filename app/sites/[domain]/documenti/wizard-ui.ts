@@ -8,6 +8,8 @@
  * resta leggibile anche in chiaro.
  */
 
+import { createContext, useContext } from "react";
+
 export const OW = {
   /** Contenitore principale di una sezione (Cliente, Oggetto, Righe...). */
   card: "rounded-[14px] border border-[var(--ow-border)] bg-[var(--ow-card)] p-5",
@@ -85,6 +87,47 @@ export const OW = {
     "flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ow-border)] pt-4",
   footerStep: "text-xs text-[var(--ow-text-3)]",
 } as const;
+
+type WizardTokens = { [K in keyof typeof OW]: string };
+
+/**
+ * UI v2 (passi 3 e 4 del generatore): stessi nomi, scala e componenti del
+ * generatore v2. Niente maiuscoletto, bottoni a contorno, card come i
+ * riquadri dei passi 1 e 2. Senza UI v2 resta `OW`.
+ */
+export const OW_V2: WizardTokens = {
+  ...OW,
+  card: "rounded-[var(--radius-card)] border border-[color:var(--v2-divider)] bg-card p-5 shadow-[var(--shadow-card)]",
+  cardFlush:
+    "overflow-hidden rounded-[var(--radius-card)] border border-[color:var(--v2-divider)] bg-card shadow-[var(--shadow-card)]",
+  cardHead: "flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--v2-divider)] px-5 py-4",
+  cardTitle: "m-0 text-[length:var(--v2-fs-card-title)] font-semibold text-foreground",
+  cardHint: "text-[length:var(--v2-fs-secondary)] text-muted-foreground",
+  divider: "border-t border-[color:var(--v2-divider)]",
+  label: "mb-1.5 block text-[length:var(--v2-fs-secondary)] font-normal text-muted-foreground",
+  miniLabel: "mb-1 block text-[length:var(--v2-fs-secondary)] font-normal text-muted-foreground",
+  input: "",
+  inputSm: "h-9 px-2",
+  inputReadonly: "h-9 border-transparent bg-transparent px-2 text-right font-semibold shadow-none",
+  banner:
+    "rounded-[var(--radius-control)] border border-[color:var(--v2-divider)] bg-[color:var(--v2-field-bg)] px-4 py-3 text-[length:var(--v2-fs-secondary)] leading-relaxed text-muted-foreground",
+  note: "rounded-[var(--radius-control)] border border-[color:var(--v2-divider)] bg-[color:var(--v2-field-bg)] px-4 py-3 text-[length:var(--v2-fs-secondary)] leading-relaxed text-muted-foreground",
+  tag: "rounded border border-[color:var(--v2-divider)] px-1.5 py-0.5 text-[length:var(--v2-fs-secondary)] font-medium text-muted-foreground",
+  tagSuccess: "rounded border border-[color:var(--v2-divider)] px-1.5 py-0.5 text-[length:var(--v2-fs-secondary)] font-medium text-foreground",
+  btnPrimary: "rounded-[var(--radius-control)] px-5 font-semibold shadow-none",
+  btnSecondary:
+    "rounded-[var(--radius-control)] border border-border bg-background px-4 font-medium text-foreground shadow-none hover:bg-accent",
+  btnSmall:
+    "h-9 rounded-[var(--radius-control)] border border-border bg-background px-3 text-[length:var(--v2-fs-secondary)] font-medium text-foreground shadow-none hover:bg-accent",
+  footer: "flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--v2-divider)] pt-4",
+  footerStep: "text-[length:var(--v2-fs-secondary)] text-muted-foreground",
+};
+
+/** Token del wizard: `OW` di oggi, `OW_V2` dentro il generatore v2. */
+export const WizardTokensContext = createContext<WizardTokens>(OW);
+export const useOW = () => useContext(WizardTokensContext);
+/** Vero dentro il generatore v2 (passi 3 e 4). */
+export const useWizardV2 = () => useContext(WizardTokensContext) === OW_V2;
 
 /** Colore del pallino di categoria nell'intestazione delle posizioni. */
 export function dotCategoria(categoria: string | null | undefined): string {
