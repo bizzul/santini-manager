@@ -81,6 +81,23 @@ function isoWeek(date: Date): number {
   return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
 }
 
+/**
+ * Bordo sinistro della card v2: colore della categoria del prodotto
+ * (grigio se manca). Null = regola di oggi (Fatturazione con il suo
+ * semaforo, Kanban di produzione che oggi colorano il bordo per il ritardo:
+ * da confermare prima di cambiarli).
+ */
+export function cardBorderV2(input: {
+  invoicing: boolean;
+  showCategoryColors: boolean;
+  isOfferKanban: boolean;
+  categoryColor?: string | null;
+}): string | null {
+  if (input.invoicing) return null;
+  if (!input.showCategoryColors && !input.isOfferKanban) return null;
+  return input.categoryColor || "#64748b";
+}
+
 const DAY_MS = 86400000;
 const startOfDay = (v: Date | string) => {
   const d = v instanceof Date ? new Date(v) : new Date(v);

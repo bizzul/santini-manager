@@ -1,5 +1,6 @@
 import {
   cardAlertV2,
+  cardBorderV2,
   cardDateV2,
   cardRicontattoV2,
   cardInitialsV2,
@@ -70,6 +71,14 @@ describe("kanban card v2", () => {
     expect(cardDateV2(new Date(2026, 0, 1))?.title).toBe("Settimana 1 · 01.01.2026");
     expect(cardDateV2(null)).toBeNull();
     expect(cardDateV2("non una data")).toBeNull();
+  });
+
+  it("bordo: categoria del prodotto; Fatturazione e produzione senza categorie restano come oggi", () => {
+    expect(cardBorderV2({ invoicing: false, showCategoryColors: true, isOfferKanban: false, categoryColor: "#deec18" })).toBe("#deec18");
+    expect(cardBorderV2({ invoicing: false, showCategoryColors: false, isOfferKanban: true, categoryColor: "#22c55e" })).toBe("#22c55e");
+    expect(cardBorderV2({ invoicing: false, showCategoryColors: false, isOfferKanban: true })).toBe("#64748b");
+    expect(cardBorderV2({ invoicing: true, showCategoryColors: true, isOfferKanban: false, categoryColor: "#deec18" })).toBeNull();
+    expect(cardBorderV2({ invoicing: false, showCategoryColors: false, isOfferKanban: false, categoryColor: "#deec18" })).toBeNull();
   });
 
   it("Trattativa: ricontatto con badge scaduto, oggi o futuro", () => {

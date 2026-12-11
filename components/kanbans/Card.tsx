@@ -102,6 +102,7 @@ import { useUiV2 } from "@/components/site-ui-version";
 import { KanbanCardV2Body } from "./v2/kanban-card-v2";
 import {
   cardAlertV2,
+  cardBorderV2,
   cardDateV2,
   cardValueV2,
   showProgressBarV2,
@@ -883,7 +884,15 @@ function Card({
           opacity: isDragging ? 0.5 : 1,
           cursor: data.isPreview ? "not-allowed" : "move",
           ...(invoicingFillStyle || {}),
-          borderLeftColor: getBorderColor(),
+          borderLeftColor:
+            (uiV2
+              ? cardBorderV2({
+                  invoicing: Boolean(invoicingTone),
+                  showCategoryColors: Boolean(showCategoryColors),
+                  isOfferKanban: Boolean(data.kanban?.is_offer_kanban),
+                  categoryColor: productCategory?.color ?? null,
+                })
+              : null) ?? getBorderColor(),
           borderLeftWidth: "4px",
           borderLeftStyle: "solid",
         }}
