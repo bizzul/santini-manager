@@ -7,16 +7,10 @@ import { createClient, createServiceClient } from "@/utils/supabase/server";
 import { getSiteContext, getSiteContextFromDomain } from "@/lib/site-context";
 import { DocumentoArricchitoSchema } from "@/validation/documenti/extracted-document";
 import { getSiteDocumentTemplateForType } from "@/lib/documenti/get-site-document-template";
-import { generateDocumentPdfBytes } from "@/lib/documenti/generate-document-pdf";
-import { generatePdfmeDocumentBytes } from "@/lib/documenti/generate-pdfme-pdf";
-import { hasPdfmeOverlay } from "@/lib/documenti/default-pdfme-template";
-import { chooseDocumentRenderer } from "@/lib/documenti/layout-v2/choose-renderer";
-import { isLayoutV2DocType } from "@/lib/documenti/layout-v2/build-input";
-import { generateLayoutV2DocumentBytes, loadCategorie } from "@/lib/documenti/layout-v2/generate.server";
-import { generateFatturaV2DocumentBytes } from "@/lib/documenti/layout-v2/generate-fattura.server";
+import { loadCategorie } from "@/lib/documenti/layout-v2/generate.server";
+import { renderDocumentPdf } from "@/lib/documenti/render-document-pdf.server";
 import { FatturaV2Error, prepareFatturaV2ForSave } from "@/lib/documenti/layout-v2/fatture";
 import { loadDocumentiCard } from "@/lib/documenti/layout-v2/fatture.server";
-import { getDocumentiLayoutV2EnabledForSite } from "@/lib/documenti-layout-settings.server";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { isUiV2DocumentType } from "@/lib/documenti/document-types";
 import { prepareDocumentoForPersist } from "@/lib/documenti/document-persist-rows";
@@ -67,7 +61,7 @@ export async function POST(req: NextRequest) {
       else totaliOverride = prepared.totali;
     }
 
-    const { righeConTotali, totali, destinatario, righeRows } = prepareDocumentoForPersist(documento, {
+    const { totali, destinatario, righeRows } = prepareDocumentoForPersist(documento, {
       totaliOverride,
     });
     const docRow = {
@@ -76,6 +70,8 @@ export async function POST(req: NextRequest) {
       numero: null,
       created_at: createdAt,
       oggetto: documento.oggetto,
+      corpo_testo: documento.corpoTesto ?? null,
+      allegati: documento.allegati ?? [],
       destinatario,
       condizioni_pagamento: documento.condizioniPagamento ?? [],
       termine_fornitura: documento.termineFornitura ?? null,
@@ -87,51 +83,16 @@ export async function POST(req: NextRequest) {
       cliente_id: documento.destinatario.clienteId,
     };
 
-    const renderer = chooseDocumentRenderer({
-      layoutV2Enabled: isLayoutV2DocType(documento.tipoDocumento)
-        ? await getDocumentiLayoutV2EnabledForSite(siteId)
-        : false,
-      tipoDocumento: documento.tipoDocumento,
-      hasPdfmeOverlay: hasPdfmeOverlay(template),
+    // Stessa funzione della rotta PDF; senza numero la polizza QR non si
+    // disegna (compare nel PDF salvato).
+    const { bytes, renderer } = await renderDocumentPdf({
+      supabase: serviceClient,
+      siteId,
+      doc: docRow,
+      righe: righeRows,
+      template,
+      isQrEnabled: async () => false,
     });
-
-    let bytes: Uint8Array;
-    if (renderer === "v2-fattura" && isUiV2DocumentType(documento.tipoDocumento)) {
-      // Senza numero la polizza QR non si disegna: compare nel PDF salvato.
-      ({ bytes } = await generateFatturaV2DocumentBytes({
-        supabase: serviceClient,
-        siteId,
-        doc: { ...docRow, tipo_documento: documento.tipoDocumento },
-        righe: righeRows,
-        template,
-        qrEnabled: false,
-      }));
-    } else if (renderer === "v2" && isLayoutV2DocType(documento.tipoDocumento)) {
-      ({ bytes } = await generateLayoutV2DocumentBytes({
-        supabase: serviceClient,
-        siteId,
-        doc: { ...docRow, tipo_documento: documento.tipoDocumento },
-        righe: righeRows,
-        template,
-      }));
-    } else {
-      const documentoPdf: DocumentoArricchito = {
-        ...documento,
-        righe: righeConTotali,
-        totali,
-        destinatario: { ...documento.destinatario, ...destinatario },
-      };
-      ({ bytes } =
-        renderer === "pdfme"
-          ? await generatePdfmeDocumentBytes({ documento: documentoPdf, template, numero: null, createdAt })
-          : await generateDocumentPdfBytes({
-              documento: documentoPdf,
-              righe: righeRows.length ? righeRows : undefined,
-              template,
-              numero: null,
-              createdAt,
-            }));
-    }
 
     // Capitoli delle posizioni (categoria del prodotto), per raggrupparle nel
     // generatore come nel PDF.

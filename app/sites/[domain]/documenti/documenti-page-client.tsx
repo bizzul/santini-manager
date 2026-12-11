@@ -130,6 +130,12 @@ interface DocumentiPageClientProps {
   uiV2Enabled?: boolean;
   /** Solo con UI v2: progetti collegati ai documenti (codice e «Kanban · Colonna»). */
   documentiProjects?: Record<number, DocumentProjectV2>;
+  /**
+   * Con DOCUMENTI_LAYOUT_V2_FORCE=1 (solo in locale, dove .env.local punta
+   * alla produzione) i pulsanti PDF dell'elenco v2 aprono solo l'anteprima:
+   * nessun salvataggio nello storage né nel progetto.
+   */
+  pdfSoloAnteprima?: boolean;
 }
 
 type Step = "list" | "create" | "review" | "view";
@@ -199,6 +205,7 @@ export function DocumentiPageClient({
   offers,
   uiV2Enabled = false,
   documentiProjects = {},
+  pdfSoloAnteprima = false,
 }: DocumentiPageClientProps) {
   const { toast } = useToast();
   const [step, setStep] = useState<Step>("list");
@@ -325,6 +332,31 @@ export function DocumentiPageClient({
         variant: "destructive",
         description: "Errore nel download del PDF",
       });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  /** Anteprima del PDF (`?anteprima=1`): nessuna scrittura, si apre in una nuova scheda. */
+  const openPdfAnteprima = async (docId: string) => {
+    setActionLoading(`pdf-${docId}`);
+    const win = window.open("", "_blank");
+    try {
+      const response = await fetch(`/api/documenti/${docId}/pdf?anteprima=1`, {
+        headers: { "x-site-domain": domain },
+      });
+      if (!response.ok) {
+        win?.close();
+        const err = await response.json().catch(() => ({}));
+        toast({ variant: "destructive", description: err.message ?? err.error ?? "Errore PDF" });
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      if (win) win.location.href = url;
+      else window.open(url, "_blank");
+    } catch {
+      win?.close();
+      toast({ variant: "destructive", description: "Anteprima del PDF non disponibile" });
     } finally {
       setActionLoading(null);
     }
@@ -555,6 +587,7 @@ export function DocumentiPageClient({
         documenti={documentiList}
         projects={documentiProjects}
         domain={domain}
+        pdfSoloAnteprima={pdfSoloAnteprima}
         busyDocumentId={
           actionLoading?.startsWith("pdf-") || actionLoading?.startsWith("regen-")
             ? actionLoading.replace(/^(pdf|regen)-/, "")
@@ -566,7 +599,10 @@ export function DocumentiPageClient({
             setViewDocumento(doc);
             setStep("view");
           },
-          onDownload: (doc) => void downloadPdf(doc.id, `${doc.tipo_documento}-${doc.numero ?? doc.id}.pdf`),
+          onDownload: (doc) =>
+            pdfSoloAnteprima
+              ? void openPdfAnteprima(doc.id)
+              : void downloadPdf(doc.id, `${doc.tipo_documento}-${doc.numero ?? doc.id}.pdf`),
           onRegenerate: (doc) => {
             void downloadPdf(doc.id);
             toast({ description: "PDF rigenerato" });

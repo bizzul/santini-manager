@@ -55,15 +55,21 @@ function DocumentRowActions<T extends DocumentListSource>({
   row,
   busy,
   actions,
+  soloAnteprima,
 }: {
   row: DocumentRowV2<T>;
   busy: boolean;
   actions: DocumentiListV2Actions<T>;
+  soloAnteprima: boolean;
 }) {
   const name = `${row.typeLabel} ${row.doc.numero ?? ""}`.trim();
   return (
     <RowActionsV2>
-      <V2IconButton label={`Scarica il PDF di ${name}`} disabled={busy} onClick={() => actions.onDownload(row.doc)}>
+      <V2IconButton
+        label={soloAnteprima ? `Apri l'anteprima del PDF di ${name}` : `Scarica il PDF di ${name}`}
+        disabled={busy}
+        onClick={() => actions.onDownload(row.doc)}
+      >
         {busy ? <Loader2 className="animate-spin" /> : <Download />}
       </V2IconButton>
       <DropdownMenu>
@@ -77,10 +83,12 @@ function DocumentRowActions<T extends DocumentListSource>({
             <Eye className="mr-2 h-4 w-4" />
             Visualizza
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={busy} onClick={() => actions.onRegenerate(row.doc)}>
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Rigenera PDF
-          </DropdownMenuItem>
+          {soloAnteprima ? null : (
+            <DropdownMenuItem disabled={busy} onClick={() => actions.onRegenerate(row.doc)}>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Rigenera PDF
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => actions.onEdit(row.doc)}>
             <Pencil className="mr-2 h-4 w-4" />
             Modifica
@@ -106,6 +114,7 @@ export function DocumentiListV2<T extends DocumentListSource>({
   domain,
   busyDocumentId,
   actions,
+  pdfSoloAnteprima = false,
 }: {
   documenti: T[];
   projects: Record<number, DocumentProjectV2>;
@@ -113,6 +122,8 @@ export function DocumentiListV2<T extends DocumentListSource>({
   /** Documento con un PDF in preparazione. */
   busyDocumentId: string | null;
   actions: DocumentiListV2Actions<T>;
+  /** DOCUMENTI_LAYOUT_V2_FORCE=1 in locale: i PDF si aprono solo in anteprima. */
+  pdfSoloAnteprima?: boolean;
 }) {
   const allRows = useMemo(() => buildDocumentRows(documenti, projects), [documenti, projects]);
   const periodLabels = useMemo(() => documentPeriodLabels(), []);
@@ -220,11 +231,16 @@ export function DocumentiListV2<T extends DocumentListSource>({
         enableSorting: false,
         enableHiding: false,
         cell: ({ row }) => (
-          <DocumentRowActions row={row.original} busy={busyDocumentId === row.original.doc.id} actions={actions} />
+          <DocumentRowActions
+            row={row.original}
+            busy={busyDocumentId === row.original.doc.id}
+            actions={actions}
+            soloAnteprima={pdfSoloAnteprima}
+          />
         ),
       },
     ],
-    [actions, busyDocumentId, domain],
+    [actions, busyDocumentId, domain, pdfSoloAnteprima],
   );
 
   const { table, search, setSearch } = useListTableV2({
@@ -272,7 +288,11 @@ export function DocumentiListV2<T extends DocumentListSource>({
     <ListPageV2
       title="Documenti"
       count={count}
-      subtitle="Offerte, conferme d'ordine, fatture e lettere su carta intestata."
+      subtitle={
+        pdfSoloAnteprima
+          ? "Offerte, conferme d'ordine, fatture e lettere su carta intestata. PDF in sola anteprima (DOCUMENTI_LAYOUT_V2_FORCE): nulla si salva."
+          : "Offerte, conferme d'ordine, fatture e lettere su carta intestata."
+      }
       actions={
         <V2Button variant="primary" size="lg" onClick={actions.onNew}>
           Nuovo documento

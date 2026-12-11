@@ -15,6 +15,7 @@ import {
 } from "@/lib/documenti/document-types";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { fetchDocumentiProjects } from "@/lib/documenti/list-v2/documenti-projects.server";
+import { isDocumentiLayoutV2ForcedByEnv } from "@/lib/documenti-layout-settings.server";
 
 /** Tipo richiesto da ?genera=: solo tra quelli visibili (i nuovi solo con UI v2). */
 function isVisibleDocumentTypeId(value: string, uiV2: boolean): value is AnyDocumentTypeId {
@@ -142,6 +143,7 @@ export default async function Page({
       offers={offers}
       uiV2Enabled={uiV2Enabled}
       documentiProjects={documentiProjects}
+      pdfSoloAnteprima={uiV2Enabled && isDocumentiLayoutV2ForcedByEnv()}
     />
   );
 }

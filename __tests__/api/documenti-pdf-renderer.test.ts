@@ -179,3 +179,61 @@ describe("chooseDocumentRenderer", () => {
     }
   });
 });
+
+describe("rotta PDF: ?anteprima=1 non scrive nulla", () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it.each(["OFFERTA", "FATTURA", "FATTURA_ACCONTO"])("%s: PDF restituito, nessuna scrittura", async (tipo) => {
+    const { savePdfToProjectDocuments } = jest.requireMock("@/lib/documenti/save-pdf-to-project-documents");
+    const { updateDocumentPdfPaths } = jest.requireMock("@/lib/documenti/save-document");
+    const client = fakeServiceClient(tipo) as ReturnType<typeof fakeServiceClient> & { storage: { from: jest.Mock } };
+    const writes: string[] = [];
+    const storageFrom = jest.fn(client.storage.from);
+    const tablesRead: string[] = [];
+    const realFrom = client.from;
+    const spiedClient = {
+      ...client,
+      storage: { from: storageFrom },
+      from: (table: string) => {
+        tablesRead.push(table);
+        const chain = realFrom() as Record<string, unknown>;
+        for (const m of ["insert", "update", "upsert", "delete"]) {
+          chain[m] = () => {
+            writes.push(`${table}.${m}`);
+            return chain;
+          };
+        }
+        return chain;
+      },
+    };
+    jest.mocked(createClient).mockResolvedValue({
+      auth: { getUser: async () => ({ data: { user: { id: "user-zztest" } } }) },
+    } as never);
+    jest.mocked(createServiceClient).mockReturnValue(spiedClient as never);
+    jest.mocked(getSiteDocumentTemplateForType).mockResolvedValue({ mittente: {}, banca: {} } as never);
+    jest.mocked(hasPdfmeOverlay).mockReturnValue(false);
+    jest.mocked(getDocumentiLayoutV2EnabledForSite).mockResolvedValue(true);
+
+    const res = await GET(
+      new NextRequest("http://localhost/api/documenti/doc-zztest/pdf?anteprima=1", {
+        headers: { "x-site-domain": "zztest" },
+      }),
+      { params: Promise.resolve({ id: "doc-zztest" }) },
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/pdf");
+    expect(res.headers.get("X-Fdm-Anteprima")).toBe("1");
+    expect(storageFrom).not.toHaveBeenCalled();
+    expect(updateDocumentPdfPaths).not.toHaveBeenCalled();
+    expect(savePdfToProjectDocuments).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+    expect(tablesRead).not.toContain("File");
+  });
+
+  it("senza anteprima: salva come oggi", async () => {
+    const { updateDocumentPdfPaths } = jest.requireMock("@/lib/documenti/save-document");
+    const res = await callRoute("OFFERTA", { flag: true, overlay: false });
+    expect(res.status).toBe(200);
+    expect(updateDocumentPdfPaths).toHaveBeenCalledTimes(1);
+  });
+});
