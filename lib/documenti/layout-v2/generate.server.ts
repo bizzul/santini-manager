@@ -16,6 +16,11 @@ import type { LayoutV2DocType } from "./types";
 type DocRow = LayoutV2DocRow & {
   tipo_documento: LayoutV2DocType;
   task_id?: number | null;
+  /**
+   * Solo anteprima di una nuova offerta (card non ancora nata): indirizzo dei
+   * lavori scritto nel generatore, stampato come `Task.luogo`.
+   */
+  indirizzo_lavori?: string | null;
 };
 
 async function loadTask(supabase: SupabaseClient, siteId: string, taskId: number | null | undefined) {
@@ -95,12 +100,14 @@ export async function generateLayoutV2DocumentBytes(args: {
       return fallback;
     }
   };
-  const [task, categorie, offerta, logo] = await Promise.all([
+  const [taskLetto, categorie, offerta, logo] = await Promise.all([
     safe(loadTask(supabase, siteId, doc.task_id), null),
     safe(loadCategorie(supabase, siteId, righe), new Map<string, string>()),
     safe(loadOffertaRiferimento(supabase, siteId, doc), null),
     safe(getPdfLogoBuffer(template.logoUrl), null),
   ]);
+  const indirizzo = doc.indirizzo_lavori?.trim();
+  const task = taskLetto ?? (!doc.task_id && indirizzo ? { luogo: indirizzo } : null);
   const input = buildLayoutV2Input({
     doc,
     righe,

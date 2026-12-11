@@ -40,6 +40,10 @@ import {
 } from "@/lib/documenti/layout-v2/fatture.server";
 import { MESSAGGIO_SENZA_CONFERMA, MESSAGGIO_SENZA_PROGETTO } from "@/lib/documenti/layout-v2/fatture";
 import { POST } from "@/app/api/documenti/route";
+import {
+  createOfferTaskFromDocument,
+  shouldCreateOfferTaskForDocument,
+} from "@/lib/documenti/create-offer-task-from-document";
 import { ZZTEST_ACCONTO_DOC, ZZTEST_CONFERMA_DOC, ZZTEST_RIGHE } from "../fixtures/layout-v2-zztest";
 
 function body(tipoDocumento: string, taskId: number | null = 7) {
@@ -212,5 +216,20 @@ describe("POST /api/documenti: fatture di UI v2", () => {
       expect(options).toEqual({ sourceText: undefined, taskId: 7, status: "final", documentoId: undefined });
       expect(hasDocumentiColumn).not.toHaveBeenCalled();
     });
+  });
+
+  it("nuova offerta (L2-6): card e documento nascono insieme, con l'indirizzo dei lavori", async () => {
+    jest.mocked(shouldCreateOfferTaskForDocument).mockReturnValueOnce(true);
+    jest.mocked(createOfferTaskFromDocument).mockResolvedValueOnce({ taskId: 501, uniqueCode: "26-999-OFF" });
+    const res = await post(
+      { ...body("OFFERTA", null), indirizzoLavori: "Via Cantonale 14, 6648 Minusio" },
+      { uiV2: true },
+    );
+    expect(res.status).toBe(200);
+    const [, , documentoCard] = jest.mocked(createOfferTaskFromDocument).mock.calls[0];
+    expect(documentoCard.indirizzoLavori).toBe("Via Cantonale 14, 6648 Minusio");
+    const [, , , options] = jest.mocked(saveDocumento).mock.calls[0];
+    expect(options?.taskId).toBe(501);
+    expect((await res.json()).documento).toMatchObject({ taskId: 501, offerCode: "26-999-OFF", offerCreated: true });
   });
 });

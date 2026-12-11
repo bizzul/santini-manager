@@ -245,6 +245,11 @@ export const DocumentoArricchitoSchema = z.object({
   allegati: z.array(AllegatoSchema).optional(),
   /** Solo conferma d'ordine in UI v2. */
   pianoPagamento: PianoPagamentoSchema.nullable().optional(),
+  /**
+   * UI v2, nuova offerta: indirizzo dei lavori della card che nasce nel
+   * Kanban Offerte (`Task.luogo`). Non si registra in `documenti`.
+   */
+  indirizzoLavori: z.string().max(300).nullable().optional(),
 });
 
 export type DocumentoArricchito = z.infer<typeof DocumentoArricchitoSchema>;

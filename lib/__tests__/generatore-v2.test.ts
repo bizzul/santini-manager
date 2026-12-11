@@ -3,6 +3,9 @@ import {
   draftWithCliente,
   emptyDraftV2,
   missingForStep1,
+  creaNuovoProgetto,
+  newOfferHref,
+  progettoHint,
   clientSummaryLines,
   contactOptions,
   groupPosizioni,
@@ -103,10 +106,42 @@ describe("generatore v2: bozza del passo 1", () => {
       },
       oggetto: "ZZTEST app. 3",
       taskId: null,
+      indirizzoLavori: null,
     });
   });
 
   it("manca cliente o oggetto", () => {
     expect(missingForStep1(emptyDraftV2())).toEqual(["cliente", "oggetto"]);
+  });
+});
+
+describe("generatore v2: strada unica della nuova offerta (L2-6)", () => {
+  const conCliente = draftWithCliente(emptyDraftV2({ oggetto: "ZZTEST", indirizzoLavori: " Via Cantonale 14, 6648 Minusio " }), {
+    id: 9,
+    businessName: "ZZTEST SA",
+  });
+
+  it("offerta, cliente dall'anagrafica, nessun progetto: nasce la card, con l'indirizzo dei lavori", () => {
+    expect(creaNuovoProgetto(conCliente)).toBe(true);
+    expect(draftToBozza(conCliente).indirizzoLavori).toBe("Via Cantonale 14, 6648 Minusio");
+    expect(progettoHint(conCliente)).toMatch(/nasce la card nel Kanban Offerte/);
+  });
+
+  it("progetto scelto, cliente scritto a mano o altro tipo: nessuna card nuova, indirizzo non inviato", () => {
+    for (const d of [
+      { ...conCliente, taskId: 214, progettoCodice: "26-214" },
+      { ...conCliente, destMode: "manuale" as const, entityId: null },
+      { ...conCliente, tipoDocumento: "CONFERMA" },
+      { ...conCliente, tipoDocumento: "PREVENTIVO" },
+    ]) {
+      expect(creaNuovoProgetto(d)).toBe(false);
+      expect(draftToBozza(d).indirizzoLavori).toBeNull();
+    }
+    expect(progettoHint({ ...conCliente, destMode: "manuale", entityId: null })).toMatch(/scegli il cliente dall'anagrafica/);
+  });
+
+  it("link «Nuova offerta»: generatore senza progetto, cliente se c'è", () => {
+    expect(newOfferHref("zztest")).toBe("/sites/zztest/documenti?genera=OFFERTA");
+    expect(newOfferHref("zztest", 9)).toBe("/sites/zztest/documenti?genera=OFFERTA&cliente=9");
   });
 });

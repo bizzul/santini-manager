@@ -137,6 +137,8 @@ export type GeneratoreDraftV2 = {
   taskId: number | null;
   /** Codice del progetto collegato, per mostrarlo («26-214»). */
   progettoCodice: string | null;
+  /** Solo nuova offerta senza progetto: va in `Task.luogo` della card che nasce. */
+  indirizzoLavori: string;
 };
 
 export function emptyDraftV2(over: Partial<GeneratoreDraftV2> = {}): GeneratoreDraftV2 {
@@ -155,6 +157,7 @@ export function emptyDraftV2(over: Partial<GeneratoreDraftV2> = {}): GeneratoreD
     oggetto: "",
     taskId: null,
     progettoCodice: null,
+    indirizzoLavori: "",
     ...over,
   };
 }
@@ -238,5 +241,52 @@ export function draftToBozza(draft: GeneratoreDraftV2) {
     },
     oggetto: draft.oggetto.trim(),
     taskId: draft.taskId,
+    indirizzoLavori: creaNuovoProgetto(draft) ? opt(draft.indirizzoLavori) : null,
   };
+}
+
+/**
+ * Strada unica (L2-6): un'offerta senza progetto e con il cliente
+ * dall'anagrafica crea al salvataggio la sua card nel Kanban Offerte
+ * (`shouldCreateOfferTaskForDocument`, regola di oggi). Card e documento
+ * nascono insieme.
+ */
+export function creaNuovoProgetto(
+  draft: Pick<GeneratoreDraftV2, "tipoDocumento" | "taskId" | "destMode" | "entityId">,
+): boolean {
+  return (
+    draft.tipoDocumento === "OFFERTA" &&
+    draft.taskId == null &&
+    draft.destMode === "cliente" &&
+    draft.entityId != null
+  );
+}
+
+/** Frase sotto il campo «Progetto» del passo 1. */
+export function progettoHint(
+  draft: Pick<GeneratoreDraftV2, "tipoDocumento" | "taskId" | "destMode" | "entityId" | "progettoCodice">,
+): string | null {
+  if (draft.tipoDocumento === "OFFERTA") {
+    if (draft.taskId != null) return "L'offerta si aggiunge ai documenti di questo progetto.";
+    if (creaNuovoProgetto(draft)) {
+      return "Al salvataggio nasce la card nel Kanban Offerte, collegata a questa offerta.";
+    }
+    return "Per creare il progetto nel Kanban Offerte scegli il cliente dall'anagrafica; altrimenti l'offerta resta senza progetto.";
+  }
+  if (draft.tipoDocumento === "PREVENTIVO") {
+    return "Collega il preventivo a una card del Kanban Offerte, o lascialo senza progetto.";
+  }
+  return draft.taskId == null
+    ? "Nessun progetto collegato: apri il generatore dalla scheda del progetto per collegarlo."
+    : null;
+}
+
+/**
+ * «Nuova offerta» con UI v2 (Kanban Offerte, scheda cliente, Documenti):
+ * apre il generatore senza progetto; la card nasce al salvataggio.
+ */
+export function newOfferHref(domain: string, clientId?: number | null): string {
+  const params = new URLSearchParams({ genera: "OFFERTA" });
+  if (clientId) params.set("cliente", String(clientId));
+  return `/sites/${domain}/documenti?${params.toString()}`;
 }

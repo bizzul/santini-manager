@@ -94,6 +94,20 @@ describe("POST /api/documenti/anteprima", () => {
     expect(args.righe[0]).toMatchObject({ posizione: 1, totale_riga: 100, articolo_source: "sell_product" });
   });
 
+  it("nuova offerta senza progetto: l'indirizzo dei lavori va nel PDF, con un progetto no", async () => {
+    const doc = { ...documento(), indirizzoLavori: "Via Cantonale 14, 6648 Minusio" };
+    await call({ documento: doc }, { uiV2: true, layoutV2: true });
+    expect(jest.mocked(generateLayoutV2DocumentBytes).mock.calls[0][0].doc).toMatchObject({
+      task_id: null,
+      indirizzo_lavori: "Via Cantonale 14, 6648 Minusio",
+    });
+    await call({ documento: doc, taskId: 7 }, { uiV2: true, layoutV2: true });
+    expect(jest.mocked(generateLayoutV2DocumentBytes).mock.calls[1][0].doc).toMatchObject({
+      task_id: 7,
+      indirizzo_lavori: null,
+    });
+  });
+
   it("impaginazione v2 spenta: renderer di oggi", async () => {
     const body = await (await call({ documento: documento() }, { uiV2: true, layoutV2: false })).json();
     expect(body.renderer).toBe("classic");

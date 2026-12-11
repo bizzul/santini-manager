@@ -94,6 +94,9 @@ export async function POST(req: NextRequest) {
       totale_chf: totali?.totaleCHF ?? null,
       task_id: taskId,
       fatturazione: fattura.fatturazione ?? null,
+      // Nuova offerta: la card nasce al salvataggio; intanto l'indirizzo dei
+      // lavori scritto nel generatore si stampa come quello della card.
+      indirizzo_lavori: taskId == null ? (documento.indirizzoLavori?.trim() || null) : null,
       cliente_id: documento.destinatario.clienteId,
     };
 

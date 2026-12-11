@@ -38,6 +38,8 @@ export type PdfDocRow = {
   allegati?: unknown;
   /** Fatture v2: dati congelati all'emissione (colonna facoltativa). */
   fatturazione?: unknown;
+  /** Solo anteprima di una nuova offerta: indirizzo dei lavori (`Task.luogo` futuro). */
+  indirizzo_lavori?: string | null;
 };
 
 /** Riga di `righe_documento` (o la sua forma in memoria). */

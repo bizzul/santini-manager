@@ -166,6 +166,9 @@ export async function createOfferTaskFromDocument(
       is_draft: false,
       task_type: "OFFERTA",
       site_id: siteId,
+      // UI v2: «Indirizzo dei lavori» del generatore. Chiave scritta solo se
+      // compilata: dagli altri flussi la card nasce come prima.
+      ...(documento.indirizzoLavori?.trim() ? { luogo: documento.indirizzoLavori.trim() } : {}),
     };
 
     const { data, error } = await supabase
