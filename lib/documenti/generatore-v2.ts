@@ -139,6 +139,11 @@ export type GeneratoreDraftV2 = {
   progettoCodice: string | null;
   /** Solo nuova offerta senza progetto: va in `Task.luogo` della card che nasce. */
   indirizzoLavori: string;
+  /**
+   * La card è nata con il primo salvataggio di questo documento (bozza o
+   * definitivo): i salvataggi successivi la aggiornano, indirizzo compreso.
+   */
+  progettoNato: boolean;
 };
 
 export function emptyDraftV2(over: Partial<GeneratoreDraftV2> = {}): GeneratoreDraftV2 {
@@ -158,6 +163,7 @@ export function emptyDraftV2(over: Partial<GeneratoreDraftV2> = {}): GeneratoreD
     taskId: null,
     progettoCodice: null,
     indirizzoLavori: "",
+    progettoNato: false,
     ...over,
   };
 }
@@ -241,7 +247,7 @@ export function draftToBozza(draft: GeneratoreDraftV2) {
     },
     oggetto: draft.oggetto.trim(),
     taskId: draft.taskId,
-    indirizzoLavori: creaNuovoProgetto(draft) ? opt(draft.indirizzoLavori) : null,
+    indirizzoLavori: creaNuovoProgetto(draft) || draft.progettoNato ? opt(draft.indirizzoLavori) : null,
   };
 }
 
@@ -264,14 +270,17 @@ export function creaNuovoProgetto(
 
 /** Frase sotto il campo «Progetto» del passo 1. */
 export function progettoHint(
-  draft: Pick<GeneratoreDraftV2, "tipoDocumento" | "taskId" | "destMode" | "entityId" | "progettoCodice">,
+  draft: Pick<GeneratoreDraftV2, "tipoDocumento" | "taskId" | "destMode" | "entityId" | "progettoCodice"> & {
+    progettoNato?: boolean;
+  },
 ): string | null {
   if (draft.tipoDocumento === "OFFERTA") {
+    if (draft.progettoNato) return "Card creata nel Kanban Offerte con il primo salvataggio: si aggiorna a ogni salvataggio.";
     if (draft.taskId != null) return "L'offerta si aggiunge ai documenti di questo progetto.";
     if (creaNuovoProgetto(draft)) {
-      return "Al salvataggio nasce la card nel Kanban Offerte, collegata a questa offerta.";
+      return "Al primo salvataggio, anche in bozza, nasce la card nel Kanban Offerte collegata a questa offerta.";
     }
-    return "Per creare il progetto nel Kanban Offerte scegli il cliente dall'anagrafica; altrimenti l'offerta resta senza progetto.";
+    return "L'offerta si salva solo con un cliente dell'anagrafica: sceglilo o crealo.";
   }
   if (draft.tipoDocumento === "PREVENTIVO") {
     return "Collega il preventivo a una card del Kanban Offerte, o lascialo senza progetto.";

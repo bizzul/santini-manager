@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchSelect } from "@/components/ui/search-select";
+import { Plus } from "lucide-react";
 import { V2Button } from "@/components/table/v2";
 import type { DocumentTypeConfig } from "@/lib/documenti/document-types";
 import {
@@ -95,6 +96,7 @@ export function PassoClienteV2({
   onNext,
   onCancel,
   nextLabel = "Avanti: posizioni",
+  onNuovoCliente,
 }: {
   documentTypes: DocumentTypeConfig[];
   clients: ClienteOption[];
@@ -108,6 +110,8 @@ export function PassoClienteV2({
   onCancel: () => void;
   /** Le lettere non hanno posizioni: «Avanti: condizioni». */
   nextLabel?: string;
+  /** Apre la finestra «Nuovo cliente» dell'anagrafica. */
+  onNuovoCliente?: () => void;
 }) {
   const set = (patch: Partial<GeneratoreDraftV2>) => onChange({ ...draft, ...patch });
   const cliente = draft.destMode === "cliente" ? clients.find((c) => c.id === draft.entityId) : undefined;
@@ -169,13 +173,22 @@ export function PassoClienteV2({
           {draft.destMode === "cliente" ? (
             <div className="sm:col-span-2">
               <Field id="gen-cliente" label="Cliente">
-                <SearchSelect
-                  value={draft.entityId}
-                  options={clients.map((c) => ({ value: c.id, label: clientDisplayNameV2(c) }))}
-                  placeholder="Scegli il cliente"
-                  searchPlaceholder="Cerca il cliente…"
-                  onValueChange={(v) => onChange(draftWithCliente(draft, clients.find((c) => c.id === Number(v))))}
-                />
+                <div className="flex gap-2">
+                  <div className="min-w-0 flex-1">
+                    <SearchSelect
+                      value={draft.entityId}
+                      options={clients.map((c) => ({ value: c.id, label: clientDisplayNameV2(c) }))}
+                      placeholder="Scegli il cliente"
+                      searchPlaceholder="Cerca il cliente…"
+                      onValueChange={(v) => onChange(draftWithCliente(draft, clients.find((c) => c.id === Number(v))))}
+                    />
+                  </div>
+                  {onNuovoCliente ? (
+                    <V2Button onClick={onNuovoCliente} icon={<Plus />}>
+                      Nuovo cliente
+                    </V2Button>
+                  ) : null}
+                </div>
               </Field>
             </div>
           ) : null}
@@ -280,7 +293,11 @@ export function PassoClienteV2({
           ) : null}
           <div className="sm:col-span-2">
             <Field id="gen-progetto" label="Progetto" hint={progettoHint(draft) ?? undefined}>
-              {isOffer ? (
+              {draft.progettoNato ? (
+                <p id="gen-progetto" className="m-0 min-h-10 py-2 font-medium">
+                  {draft.progettoCodice ?? `Progetto ${draft.taskId}`} · nuovo, nel Kanban Offerte
+                </p>
+              ) : isOffer ? (
                 <SearchSelect
                   value={draft.taskId}
                   options={[{ value: "", label: senzaProgetto }, ...offers.map((o) => ({ value: o.id, label: o.label }))]}
@@ -295,7 +312,7 @@ export function PassoClienteV2({
               )}
             </Field>
           </div>
-          {creaNuovoProgetto(draft) ? (
+          {creaNuovoProgetto(draft) || draft.progettoNato ? (
             <div className="sm:col-span-2">
               <Field
                 id="gen-indirizzo-lavori"

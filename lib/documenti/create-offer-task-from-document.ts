@@ -7,6 +7,7 @@ import {
 import { createProjectFolders } from "@/lib/project-folders";
 import { calcolaTotaliDocumento } from "@/lib/documenti/calcolo-totali";
 import type { DocumentoArricchito } from "@/validation/documenti/extracted-document";
+import { colonnaOffertaV2 } from "@/lib/documenti/offerta-v2";
 
 export class OfferKanbanNotConfiguredError extends Error {
   constructor() {
@@ -128,6 +129,25 @@ async function resolveFirstKanbanColumn(
   return column;
 }
 
+/** Generatore v2: colonna «Elaborazione», o la prima non «To do». */
+async function resolveOfferColumnV2(supabase: SupabaseClient, kanbanId: number): Promise<{ id: number }> {
+  const { data, error } = await supabase
+    .from("KanbanColumn")
+    .select("id, title, identifier, position")
+    .eq("kanbanId", kanbanId)
+    .order("position", { ascending: true });
+  const column = error ? null : colonnaOffertaV2((data ?? []) as { id: number }[]);
+  if (!column) {
+    throw new Error("Kanban offerte senza colonne: impossibile creare la nuova offerta.");
+  }
+  return column;
+}
+
+export type CreateOfferTaskOptions = {
+  /** Generatore v2 (L2-6): colonna «Elaborazione» e card in bozza se il documento lo è. */
+  generatoreV2?: { bozza: boolean };
+};
+
 /**
  * Crea un task OFFERTA in kanban quando il documento non è collegato a un'offerta esistente.
  */
@@ -135,9 +155,12 @@ export async function createOfferTaskFromDocument(
   supabase: SupabaseClient,
   siteId: string,
   documento: DocumentoArricchito,
+  options?: CreateOfferTaskOptions,
 ): Promise<CreatedOfferTaskResult> {
   const kanban = await resolveOfferKanban(supabase, siteId);
-  const column = await resolveFirstKanbanColumn(supabase, kanban.id);
+  const column = options?.generatoreV2
+    ? await resolveOfferColumnV2(supabase, kanban.id)
+    : await resolveFirstKanbanColumn(supabase, kanban.id);
   const clientId = documento.destinatario.clienteId!;
   const sellPrice = offerSellPriceFromDocument(documento);
 
@@ -163,7 +186,7 @@ export async function createOfferTaskFromDocument(
       numero_pezzi: sumOfferPieces(documento),
       other: buildOfferOtherNotes(documento) || null,
       positions: Array(8).fill(""),
-      is_draft: false,
+      is_draft: options?.generatoreV2?.bozza ?? false,
       task_type: "OFFERTA",
       site_id: siteId,
       // UI v2: «Indirizzo dei lavori» del generatore. Chiave scritta solo se

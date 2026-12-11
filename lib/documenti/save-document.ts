@@ -59,6 +59,12 @@ export async function saveDocumento(
       .single();
     numero = existing?.numero ?? null;
     anno = existing?.anno ?? null;
+    // Bozza che diventa definitiva (generatore v2): il numero si assegna ora.
+    if (!numero && status === "final" && (typeConfig?.hasNumber ?? true)) {
+      const generated = await generateDocumentNumber(siteId);
+      numero = generated.numero;
+      anno = generated.anno;
+    }
   } else if (status === "final" && (typeConfig?.hasNumber ?? true)) {
     const generated = await generateDocumentNumber(siteId);
     numero = generated.numero;

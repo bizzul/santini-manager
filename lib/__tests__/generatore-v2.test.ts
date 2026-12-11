@@ -137,7 +137,14 @@ describe("generatore v2: strada unica della nuova offerta (L2-6)", () => {
       expect(creaNuovoProgetto(d)).toBe(false);
       expect(draftToBozza(d).indirizzoLavori).toBeNull();
     }
-    expect(progettoHint({ ...conCliente, destMode: "manuale", entityId: null })).toMatch(/scegli il cliente dall'anagrafica/);
+    expect(progettoHint({ ...conCliente, destMode: "manuale", entityId: null })).toMatch(/solo con un cliente dell'anagrafica/);
+  });
+
+  it("card nata con la prima bozza: l'indirizzo dei lavori continua ad andare alla card", () => {
+    const nato = { ...conCliente, taskId: 501, progettoCodice: "26-777-OFF", progettoNato: true };
+    expect(creaNuovoProgetto(nato)).toBe(false);
+    expect(draftToBozza(nato).indirizzoLavori).toBe("Via Cantonale 14, 6648 Minusio");
+    expect(progettoHint(nato)).toMatch(/si aggiorna a ogni salvataggio/);
   });
 
   it("link «Nuova offerta»: generatore senza progetto, cliente se c'è", () => {

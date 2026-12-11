@@ -4,7 +4,15 @@ import { createClient, createServiceClient } from "@/utils/supabase/server";
 import { getSiteContext, getSiteContextFromDomain } from "@/lib/site-context";
 import { SaveDocumentRequestSchema } from "@/validation/documenti/extracted-document";
 import {
+  ORIGINE_GENERATORE_V2,
+  MESSAGGIO_BOZZA_FATTURE,
+  MESSAGGIO_GIA_DEFINITIVO,
+  aggiornamentoCardV2,
+  bloccoSalvataggioV2,
+} from "@/lib/documenti/offerta-v2";
+import {
   createOfferTaskFromDocument,
+  offerNameFromDocument,
   OfferKanbanNotConfiguredError,
   shouldCreateOfferTaskForDocument,
 } from "@/lib/documenti/create-offer-task-from-document";
@@ -103,11 +111,40 @@ export async function POST(req: NextRequest) {
       taskId,
       documentoId,
       totali: _ignoredTotali,
+      stato,
+      origine,
       ...documentoRichiesta
     } = parsed.data;
     let documento = documentoRichiesta;
 
     const serviceClient = createServiceClient();
+
+    // Generatore v2 (L2-6): offerta solo con cliente dall'anagrafica, «Salva
+    // bozza», card nella colonna «Elaborazione». Le richieste di oggi non
+    // mandano `origine`: per loro nulla cambia.
+    const generatoreV2 = origine === ORIGINE_GENERATORE_V2;
+    const bozza = generatoreV2 && stato === "bozza";
+    let statoEsistente: string | null = null;
+    if (generatoreV2) {
+      const rifiuta = (status: number, message: string) =>
+        NextResponse.json({ error: message, message, errors: [message] }, { status });
+      if (!(await getUiV2EnabledForSite(siteId))) {
+        return rifiuta(400, "Il generatore v2 non è attivo in questo spazio.");
+      }
+      const blocco = bloccoSalvataggioV2(documento);
+      if (blocco) return rifiuta(422, blocco);
+      if (bozza && isUiV2DocumentType(documento.tipoDocumento)) return rifiuta(422, MESSAGGIO_BOZZA_FATTURE);
+      if (documentoId) {
+        const { data: esistente } = await serviceClient
+          .from("documenti")
+          .select("status")
+          .eq("id", documentoId)
+          .eq("site_id", siteId)
+          .maybeSingle();
+        statoEsistente = (esistente?.status as string | null) ?? null;
+        if (bozza && statoEsistente === "final") return rifiuta(409, MESSAGGIO_GIA_DEFINITIVO);
+      }
+    }
 
     // Conferma d'ordine con piano di pagamento (UI v2): piano valido (≤ 100 %),
     // testo «Pagamento» composto dal piano. Il piano si registra solo se ci
@@ -155,11 +192,9 @@ export async function POST(req: NextRequest) {
       !documentoId &&
       shouldCreateOfferTaskForDocument(documento, resolvedTaskId)
     ) {
-      const offerTask = await createOfferTaskFromDocument(
-        serviceClient,
-        siteId,
-        documento,
-      );
+      const offerTask = generatoreV2
+        ? await createOfferTaskFromDocument(serviceClient, siteId, documento, { generatoreV2: { bozza } })
+        : await createOfferTaskFromDocument(serviceClient, siteId, documento);
       resolvedTaskId = offerTask.taskId;
       offerCode = offerTask.uniqueCode;
       offerCreated = true;
@@ -198,13 +233,31 @@ export async function POST(req: NextRequest) {
     const saved = await saveDocumento(serviceClient, siteId, fattura.documento, {
       sourceText,
       taskId: resolvedTaskId,
-      status: "final",
+      status: bozza ? "draft" : "final",
       documentoId,
       ...(fattura.totaliOverride ? { totaliOverride: fattura.totaliOverride } : {}),
       ...(fattura.righeRowsOverride ? { righeRowsOverride: fattura.righeRowsOverride } : {}),
       ...(fattura.fatturazione ? { fatturazione: fattura.fatturazione } : {}),
       ...(pianoDaRegistrare ? { pianoPagamento: pianoDaRegistrare } : {}),
     });
+
+    // Generatore v2: risalvando una bozza, la card nata con lei (ancora in
+    // bozza) segue il documento: nome, cliente, valore, indirizzo, bozza.
+    if (
+      generatoreV2 &&
+      documentoId &&
+      statoEsistente === "draft" &&
+      resolvedTaskId != null &&
+      documento.tipoDocumento === "OFFERTA"
+    ) {
+      const { error: cardError } = await serviceClient
+        .from("Task")
+        .update(aggiornamentoCardV2(documento, { bozza, nome: offerNameFromDocument(documento) }))
+        .eq("id", resolvedTaskId)
+        .eq("site_id", siteId)
+        .eq("is_draft", true);
+      if (cardError) log.warn("Card dell'offerta non aggiornata", cardError.message);
+    }
 
     if (siteDomain) {
       revalidatePath(`/sites/${siteDomain}/documenti`);
@@ -217,6 +270,7 @@ export async function POST(req: NextRequest) {
         taskId: resolvedTaskId,
         offerCode,
         offerCreated,
+        status: bozza ? "draft" : "final",
       },
     });
   } catch (error) {

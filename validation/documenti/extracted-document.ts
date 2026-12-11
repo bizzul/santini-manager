@@ -272,6 +272,10 @@ export const SaveDocumentRequestSchema = DocumentoArricchitoSchema.extend({
   sourceText: z.string().optional(),
   taskId: z.number().nullable().optional(),
   documentoId: z.string().uuid().optional(),
+  /** Generatore v2 (L2-6): «Salva bozza» o salvataggio definitivo. */
+  stato: z.enum(["bozza", "definitivo"]).optional(),
+  /** Generatore v2: regole della strada unica (solo con `ui_v2_enabled`). */
+  origine: z.literal("generatore_v2").optional(),
 });
 
 export type SaveDocumentRequest = z.infer<typeof SaveDocumentRequestSchema>;

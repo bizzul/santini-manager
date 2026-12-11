@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useForm } from "react-hook-form";
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { getEmptyClientContactPerson } from "@/lib/client-contacts";
 import { logger } from "@/lib/logger";
+import { clienteDoppione, domandaDoppione, type ClienteNome } from "@/lib/documenti/offerta-v2";
 
 type FormData = z.infer<typeof validation>;
 
@@ -25,9 +26,21 @@ type CreateItemResult =
 
 const CreateClientForm = ({
   handleClose,
+  doppioni,
+  onCreato,
 }: {
   handleClose: (success?: boolean) => void;
+  /**
+   * Generatore v2 (L2-6): prima di creare si cerca un cliente con lo stesso
+   * nome e lo si propone. Assente: comportamento di oggi.
+   */
+  doppioni?: { clienti: ClienteNome[]; onUsa: (cliente: ClienteNome) => void };
+  /** Generatore v2: il cliente appena creato, per selezionarlo. */
+  onCreato?: (cliente: Record<string, unknown>) => void;
 }) => {
+  const [doppione, setDoppione] = useState<ClienteNome | null>(null);
+  // Ref, non stato: «Crea comunque» invia subito, nella stessa interazione.
+  const creaComunque = useRef(false);
   const { toast } = useToast();
   const params = useParams();
   const router = useRouter();
@@ -68,12 +81,25 @@ const CreateClientForm = ({
       return;
     }
 
+    if (doppioni && !creaComunque.current) {
+      const trovato = clienteDoppione(doppioni.clienti, {
+        businessName: data.clientType === "BUSINESS" ? data.businessName : "",
+        individualFirstName: data.clientType === "INDIVIDUAL" ? data.individualFirstName : "",
+        individualLastName: data.clientType === "INDIVIDUAL" ? data.individualLastName : "",
+      });
+      if (trovato) {
+        setDoppione(trovato);
+        return;
+      }
+    }
+
     try {
       const result = (await createItem(data, domain)) as CreateItemResult;
 
       logger.debug("result", result);
 
       if (result && "success" in result && result.success) {
+        onCreato?.(result.data);
         handleClose(true);
         router.refresh();
         toast({
@@ -106,6 +132,28 @@ const CreateClientForm = ({
           watchClientType={watchClientType}
           isSubmitting={isSubmitting}
         />
+
+        {doppione && doppioni ? (
+          <div role="alert" className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
+            <p className="font-medium">{domandaDoppione(doppione)}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={() => doppioni.onUsa(doppione)}>
+                Usa questo cliente
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  creaComunque.current = true;
+                  setDoppione(null);
+                  void form.handleSubmit(onSubmit)();
+                }}
+              >
+                Crea comunque
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {/* Submit button */}
         <Button type="submit" disabled={isSubmitting} className="w-full">

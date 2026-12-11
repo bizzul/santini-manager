@@ -17,6 +17,7 @@ jest.mock("@/lib/documenti/fetch-site-documenti", () => ({ fetchSiteDocumenti: j
 jest.mock("@/lib/documenti/create-offer-task-from-document", () => ({
   createOfferTaskFromDocument: jest.fn(),
   shouldCreateOfferTaskForDocument: jest.fn(() => false),
+  offerNameFromDocument: jest.fn(() => "ZZTEST"),
   OfferKanbanNotConfiguredError: class extends Error {},
 }));
 jest.mock("@/lib/ui-version-settings.server", () => ({ getUiV2EnabledForSite: jest.fn() }));

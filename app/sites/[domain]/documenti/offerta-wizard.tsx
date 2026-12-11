@@ -38,6 +38,7 @@ import { DocumentReviewForm } from "./document-review-form";
 import { OW } from "./wizard-ui";
 import { getVisibleDocumentTypes } from "@/lib/documenti/document-types";
 import {
+  draftWithCliente,
   draftToBozza,
   emptyDraftV2,
   type GeneratoreDraftV2,
@@ -50,6 +51,12 @@ import {
 import { PassoClienteV2 } from "./v2/passo-cliente-v2";
 import { PassoPosizioniV2 } from "./v2/passo-posizioni-v2";
 import { PianoPagamentoV2 } from "./v2/piano-pagamento-v2";
+import { NuovoClienteV2 } from "./v2/nuovo-cliente-v2";
+import {
+  MESSAGGIO_GIA_DEFINITIVO,
+  ORIGINE_GENERATORE_V2,
+  bloccoSalvataggioV2,
+} from "@/lib/documenti/offerta-v2";
 import { calcolaTotaliDocumento } from "@/lib/documenti/calcolo-totali";
 import {
   parsePianoPagamento,
@@ -166,6 +173,22 @@ export function OffertaWizard({
   const [categorieScelte, setCategorieScelte] = useState<string[]>([]);
   const [templates, setTemplates] = useState<OffertaTemplate[]>([]);
 
+  // Generatore v2 (L2-6): documento e card nati al primo salvataggio, bozza o
+  // definitivo; i salvataggi successivi li aggiornano. Chiudere senza
+  // salvare non crea niente.
+  const [salvato, setSalvato] = useState<{
+    documentoId: string | null;
+    taskId: number | null;
+    definitivo: boolean;
+  }>({ documentoId: null, taskId: null, definitivo: false });
+  const [salvaBozzaInCorso, setSalvaBozzaInCorso] = useState(false);
+  const [nuovoClienteAperto, setNuovoClienteAperto] = useState(false);
+  const [clientiCreati, setClientiCreati] = useState<ClienteOption[]>([]);
+  const clientiTutti = useMemo(
+    () => [...clientiCreati.filter((c) => !clients.some((x) => x.id === c.id)), ...clients],
+    [clients, clientiCreati],
+  );
+
   const { allegati, setAllegati, isUploading, uploadAttachment } =
     useDocumentAllegati(siteId);
 
@@ -243,6 +266,89 @@ export function OffertaWizard({
   // Una lettera non ha posizioni: il passo 2 non avrebbe nulla da mostrare.
   const haPosizioni = (tipo: string) =>
     getDocumentTypeConfig(tipo)?.hasLineItems ?? true;
+
+  /**
+   * v2: il documento com'è ora. Al passo 1 cliente e oggetto vengono dalla
+   * bozza del passo (non ancora nel form); il resto, se già scritto, resta.
+   */
+  const documentoCorrenteV2 = (): DocumentoArricchito => {
+    const valori = form.getValues();
+    if (passo !== "impostazione") return valori;
+    return {
+      ...valori,
+      ...documentoVuoto(draftToBozza(draft) as BozzaPasso1),
+      righe: valori.righe ?? [],
+      corpoTesto: valori.corpoTesto ?? null,
+      condizioniPagamento: valori.condizioniPagamento ?? [],
+      termineFornitura: valori.termineFornitura ?? null,
+      note: valori.note ?? null,
+      allegati: valori.allegati ?? [],
+    };
+  };
+  const taskIdV2 = salvato.taskId ?? (passo === "impostazione" ? draft.taskId : (bozza?.taskId ?? draft.taskId));
+  const documentoV2 = uiV2Enabled ? documentoCorrenteV2() : null;
+  const bloccoV2 = documentoV2 ? bloccoSalvataggioV2(documentoV2) : null;
+  const bozzaPossibile =
+    uiV2Enabled &&
+    !salvato.definitivo &&
+    documentoV2 != null &&
+    documentoV2.tipoDocumento !== "FATTURA_ACCONTO" &&
+    documentoV2.tipoDocumento !== "FATTURA_FINALE";
+
+  /** «Salva bozza»: primo salvataggio crea card e documento, i successivi li aggiornano. */
+  const salvaBozza = async () => {
+    const documento = documentoCorrenteV2();
+    if (bloccoSalvataggioV2(documento)) return;
+    if (!documento.oggetto?.trim()) {
+      toast({ variant: "destructive", description: "Scrivi l'oggetto prima di salvare la bozza." });
+      return;
+    }
+    setSalvaBozzaInCorso(true);
+    try {
+      const response = await fetch("/api/documenti", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-site-domain": domain },
+        body: JSON.stringify({
+          ...documento,
+          origine: ORIGINE_GENERATORE_V2,
+          stato: "bozza",
+          sourceText: testo,
+          documentoId: salvato.documentoId ?? undefined,
+          taskId: taskIdV2 ?? undefined,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const errori = errorsFromGenerateApiPayload(result as GenerateApiErrorPayload, response.status);
+        if (response.status === 409 && errori[0] === MESSAGGIO_GIA_DEFINITIVO) {
+          setSalvato((s) => ({ ...s, definitivo: true }));
+        }
+        toast({ variant: "destructive", title: "Bozza non salvata", description: errori[0] });
+        return;
+      }
+      const salvatoOra = result.documento as {
+        id: string;
+        taskId: number | null;
+        offerCreated?: boolean;
+        offerCode?: string | null;
+      };
+      setSalvato({ documentoId: salvatoOra.id, taskId: salvatoOra.taskId ?? null, definitivo: false });
+      if (salvatoOra.offerCreated && salvatoOra.taskId != null) {
+        const nato = { taskId: salvatoOra.taskId, progettoCodice: salvatoOra.offerCode ?? null, progettoNato: true };
+        setDraft((d) => ({ ...d, ...nato }));
+        setBozza((b) => (b ? { ...b, taskId: salvatoOra.taskId } : b));
+      }
+      toast({
+        description: salvatoOra.offerCreated
+          ? `Bozza salvata. Card ${salvatoOra.offerCode ?? ""} creata nel Kanban Offerte.`.replace("  ", " ")
+          : "Bozza salvata.",
+      });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Bozza non salvata", description: errorsFromFetchFailure(error)[0] });
+    } finally {
+      setSalvaBozzaInCorso(false);
+    }
+  };
 
   /** v2: tornando al passo 1 e poi avanti, le posizioni già scritte restano. */
   const avviaDaPasso1V2 = () => {
@@ -429,7 +535,7 @@ export function OffertaWizard({
 
   const stepper = useMemo(
     () => (
-      <nav className="mb-5 flex flex-wrap gap-2" aria-label="Passi">
+      <nav className="flex flex-wrap gap-2" aria-label="Passi">
         {passiVisibili.map((p, i) => {
           const attivo = p.id === passo;
           const fatto = i < indiceCorrente;
@@ -470,18 +576,41 @@ export function OffertaWizard({
 
   return (
     <div className="offerta-wizard text-[var(--ow-text)]">
-      {stepper}
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        {stepper}
+        {bozzaPossibile ? (
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            {bloccoV2 ? (
+              <p role="alert" className="m-0 text-sm text-destructive">
+                {bloccoV2}
+              </p>
+            ) : salvato.documentoId ? (
+              <span className="text-xs text-[var(--ow-text-3)]">Bozza salvata</span>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className={OW.btnSecondary}
+              onClick={salvaBozza}
+              disabled={salvaBozzaInCorso || Boolean(bloccoV2)}
+            >
+              {salvaBozzaInCorso ? "Salvataggio..." : "Salva bozza"}
+            </Button>
+          </div>
+        ) : null}
+      </div>
 
       {isV2Step ? (
         <GeneratoreLayoutV2 preview={<AnteprimaDocumentoV2 state={anteprima} />}>
           {passo === "impostazione" ? (
             <PassoClienteV2
               documentTypes={getVisibleDocumentTypes({ uiV2: true })}
-              clients={clients}
+              clients={clientiTutti}
               suppliers={suppliers}
               offers={offers}
               draft={draft}
               onChange={setDraft}
+              onNuovoCliente={() => setNuovoClienteAperto(true)}
               nextLabel={haPosizioni(draft.tipoDocumento) ? "Avanti: posizioni" : "Avanti: condizioni"}
               categorie={
                 haPosizioni(draft.tipoDocumento) ? (
@@ -622,11 +751,30 @@ export function OffertaWizard({
           initialDocumento={form.getValues()}
           templatesByType={templatesByType}
           sourceText={testo}
-          taskId={bozza?.taskId ?? null}
+          taskId={uiV2Enabled ? (taskIdV2 ?? null) : (bozza?.taskId ?? null)}
+          {...(uiV2Enabled
+            ? {
+                documentoId: salvato.documentoId,
+                saveBlockedReason: bloccoV2,
+                extraSaveBody: { origine: ORIGINE_GENERATORE_V2, stato: "definitivo" },
+              }
+            : {})}
           onBack={() => vaiA("contesto")}
           onSaved={() => {
             toast({ description: "Offerta salvata." });
             onSaved?.();
+          }}
+        />
+      ) : null}
+
+      {uiV2Enabled ? (
+        <NuovoClienteV2
+          open={nuovoClienteAperto}
+          onOpenChange={setNuovoClienteAperto}
+          clients={clientiTutti}
+          onScelto={(c) => {
+            setClientiCreati((prev) => (prev.some((x) => x.id === c.id) ? prev : [c, ...prev]));
+            setDraft((d) => draftWithCliente(d, c));
           }}
         />
       ) : null}
