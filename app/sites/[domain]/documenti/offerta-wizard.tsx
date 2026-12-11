@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   DocumentoArricchitoSchema,
@@ -36,6 +36,19 @@ import {
 import { ContestoStep } from "./contesto-step";
 import { DocumentReviewForm } from "./document-review-form";
 import { OW } from "./wizard-ui";
+import { getVisibleDocumentTypes } from "@/lib/documenti/document-types";
+import {
+  draftToBozza,
+  emptyDraftV2,
+  type GeneratoreDraftV2,
+} from "@/lib/documenti/generatore-v2";
+import {
+  AnteprimaDocumentoV2,
+  GeneratoreLayoutV2,
+  useAnteprimaV2,
+} from "./v2/generatore-layout-v2";
+import { PassoClienteV2 } from "./v2/passo-cliente-v2";
+import { PassoPosizioniV2 } from "./v2/passo-posizioni-v2";
 
 /**
  * Wizard di creazione offerta in quattro passi.
@@ -54,6 +67,14 @@ const PASSI: { id: Passo; etichetta: string }[] = [
   { id: "posizioni", etichetta: "Posizioni" },
   { id: "contesto", etichetta: "Contesto e condizioni" },
   { id: "verifica", etichetta: "Verifica ed export" },
+];
+
+/** Generatore v2 (mockup 25–26): stessi passi, nomi del mockup. */
+const PASSI_V2: { id: Passo; etichetta: string }[] = [
+  { id: "impostazione", etichetta: "Cliente e oggetto" },
+  { id: "posizioni", etichetta: "Posizioni" },
+  { id: "contesto", etichetta: "Condizioni" },
+  { id: "verifica", etichetta: "Verifica e invio" },
 ];
 
 function documentoVuoto(bozza: BozzaPasso1): DocumentoArricchito {
@@ -106,8 +127,13 @@ interface OffertaWizardProps {
   templatesByType: Record<DocumentTypeId, DocumentTemplate>;
   onCancel: () => void;
   onSaved?: () => void;
-  /** Con UI v2 l'elenco dei tipi comprende fattura d'acconto e finale. */
+  /**
+   * Con UI v2: l'elenco dei tipi comprende fattura d'acconto e finale, e i
+   * passi 1–2 sono quelli del generatore v2 (due colonne con anteprima).
+   */
   uiV2Enabled?: boolean;
+  /** Solo UI v2: bozza iniziale del passo 1 (es. dalla scheda progetto). */
+  initialDraft?: Partial<GeneratoreDraftV2>;
 }
 
 export function OffertaWizard({
@@ -120,6 +146,7 @@ export function OffertaWizard({
   onCancel,
   onSaved,
   uiV2Enabled = false,
+  initialDraft,
 }: OffertaWizardProps) {
   const { toast } = useToast();
   const [passo, setPasso] = useState<Passo>("impostazione");
@@ -150,6 +177,31 @@ export function OffertaWizard({
   });
 
   const tipoDocumento = form.watch("tipoDocumento");
+
+  // Generatore v2: bozza del passo 1 e anteprima dei passi 1–2.
+  const [draft, setDraft] = useState<GeneratoreDraftV2>(() => emptyDraftV2(initialDraft));
+  const isV2Step = uiV2Enabled && (passo === "impostazione" || passo === "posizioni");
+  // Solo con UI v2 il wizard si ridisegna a ogni modifica (per l'anteprima).
+  useWatch({ control: form.control, disabled: !uiV2Enabled });
+  const watchedDoc = form.getValues();
+  const documentoAnteprima: DocumentoArricchito | null = !isV2Step
+    ? null
+    : passo === "posizioni"
+      ? watchedDoc
+      : {
+          ...documentoVuoto(draftToBozza(draft) as BozzaPasso1),
+          righe:
+            (watchedDoc.righe ?? []).length > 0
+              ? watchedDoc.righe
+              : (getDocumentTypeConfig(draft.tipoDocumento)?.hasLineItems ?? true)
+                ? templates.filter((t) => categorieScelte.includes(t.id)).flatMap(templateToRighe)
+                : [],
+        };
+  const anteprima = useAnteprimaV2({
+    domain,
+    documento: documentoAnteprima,
+    taskId: passo === "posizioni" ? (bozza?.taskId ?? null) : draft.taskId,
+  });
   const showDiscount =
     getDocumentTypeConfig(tipoDocumento)?.showDiscount ?? true;
 
@@ -161,6 +213,24 @@ export function OffertaWizard({
   // Una lettera non ha posizioni: il passo 2 non avrebbe nulla da mostrare.
   const haPosizioni = (tipo: string) =>
     getDocumentTypeConfig(tipo)?.hasLineItems ?? true;
+
+  /** v2: tornando al passo 1 e poi avanti, le posizioni già scritte restano. */
+  const avviaDaPasso1V2 = () => {
+    const b = draftToBozza(draft) as BozzaPasso1;
+    const righeEsistenti = form.getValues("righe") ?? [];
+    if (righeEsistenti.length === 0) {
+      avviaDaPasso1(b);
+      return;
+    }
+    setBozza(b);
+    form.reset({ ...form.getValues(), ...documentoVuoto(b), righe: righeEsistenti,
+      corpoTesto: form.getValues("corpoTesto") ?? null,
+      condizioniPagamento: form.getValues("condizioniPagamento") ?? [],
+      termineFornitura: form.getValues("termineFornitura") ?? null,
+      note: form.getValues("note") ?? null,
+    });
+    vaiA(haPosizioni(b.tipoDocumento) ? "posizioni" : "contesto");
+  };
 
   const avviaDaPasso1 = (b: BozzaPasso1) => {
     setBozza(b);
@@ -315,12 +385,14 @@ export function OffertaWizard({
   };
 
   const passiVisibili = useMemo(
-    () =>
-      bozza && !haPosizioni(bozza.tipoDocumento)
-        ? PASSI.filter((p) => p.id !== "posizioni")
-        : PASSI,
+    () => {
+      const passi = uiV2Enabled ? PASSI_V2 : PASSI;
+      return bozza && !haPosizioni(bozza.tipoDocumento)
+        ? passi.filter((p) => p.id !== "posizioni")
+        : passi;
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bozza],
+    [bozza, uiV2Enabled],
   );
   const indiceCorrente = passiVisibili.findIndex((p) => p.id === passo);
 
@@ -369,7 +441,51 @@ export function OffertaWizard({
     <div className="offerta-wizard text-[var(--ow-text)]">
       {stepper}
 
-      {passo === "impostazione" ? (
+      {isV2Step ? (
+        <GeneratoreLayoutV2 preview={<AnteprimaDocumentoV2 state={anteprima} />}>
+          {passo === "impostazione" ? (
+            <PassoClienteV2
+              documentTypes={getVisibleDocumentTypes({ uiV2: true })}
+              clients={clients}
+              suppliers={suppliers}
+              offers={offers}
+              draft={draft}
+              onChange={setDraft}
+              nextLabel={haPosizioni(draft.tipoDocumento) ? "Avanti: posizioni" : "Avanti: condizioni"}
+              categorie={
+                haPosizioni(draft.tipoDocumento) ? (
+                  <CategorieSelector
+                    domain={domain}
+                    value={categorieScelte}
+                    onChange={setCategorieScelte}
+                    onTemplatesLoaded={setTemplates}
+                  />
+                ) : undefined
+              }
+              onNext={avviaDaPasso1V2}
+              onCancel={onCancel}
+            />
+          ) : (
+            <Form {...form}>
+              <PassoPosizioniV2
+                form={form}
+                domain={domain}
+                showDiscount={showDiscount}
+                capitoli={anteprima.capitoli}
+                riepilogoCliente={{
+                  titolo: [draft.ragioneSociale, draft.aca].filter((v) => v.trim()).join(" · "),
+                  sotto: draft.oggetto,
+                }}
+                onEditCliente={() => vaiA("impostazione")}
+                onBack={() => vaiA("impostazione")}
+                onNext={() => vaiA("contesto")}
+              />
+            </Form>
+          )}
+        </GeneratoreLayoutV2>
+      ) : null}
+
+      {!uiV2Enabled && passo === "impostazione" ? (
         <DocumentCreateForm
           domain={domain}
           uiV2Enabled={uiV2Enabled}
@@ -392,7 +508,7 @@ export function OffertaWizard({
         />
       ) : null}
 
-      {passo === "posizioni" ? (
+      {!uiV2Enabled && passo === "posizioni" ? (
         <Form {...form}>
         <div className="space-y-5">
           <div className={OW.banner}>

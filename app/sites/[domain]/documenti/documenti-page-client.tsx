@@ -57,6 +57,7 @@ import { isCommercialType, templateDocumentTypeOf } from "@/lib/documenti/docume
 import { formatSwissAmount } from "@/lib/format-swiss-number";
 import type { DocumentProjectV2 } from "@/lib/documenti/list-v2/documenti-list";
 import { DocumentiListV2 } from "./v2/documenti-list-v2";
+import { draftWithCliente, emptyDraftV2 } from "@/lib/documenti/generatore-v2";
 
 interface RigaDb {
   descrizione: string;
@@ -405,6 +406,58 @@ export function DocumentiPageClient({
               "it-CH",
               { day: "2-digit", month: "long", year: "numeric" },
             )}
+          />
+        </PageContent>
+      </PageLayout>
+    );
+  }
+
+  // UI v2: generatore v2 (passi 1–2 a due colonne con anteprima), anche
+  // quando si arriva dalla scheda progetto. Il comando vocale resta sul
+  // flusso di oggi.
+  if (step === "create" && uiV2Enabled && !voicePrefill) {
+    const client = projectPrefill?.clientId ? clients.find((c) => c.id === projectPrefill.clientId) : undefined;
+    const initialDraft = projectPrefill
+      ? draftWithCliente(
+          emptyDraftV2({
+            tipoDocumento: projectPrefill.tipoDocumento,
+            oggetto: projectPrefill.name?.trim() || "",
+            taskId: projectPrefill.taskId,
+            progettoCodice: projectPrefill.unique_code || null,
+          }),
+          client,
+        )
+      : undefined;
+    return (
+      <PageLayout>
+        <PageHeader
+          title="Nuovo documento"
+          subtitle={projectPrefill ? `Dal progetto ${projectPrefill.unique_code}` : "Dati a sinistra, anteprima del PDF a destra"}
+          actions={
+            <Button variant="outline" onClick={() => setStep("list")}>
+              Torna all&apos;elenco
+            </Button>
+          }
+        />
+        <PageContent className="max-w-none">
+          <OffertaWizard
+            domain={domain}
+            uiV2Enabled
+            initialDraft={initialDraft}
+            siteId={siteId}
+            clients={clients}
+            suppliers={suppliers}
+            offers={offers}
+            templatesByType={templatesByType}
+            onCancel={() => {
+              setProjectInitial(null);
+              setStep("list");
+            }}
+            onSaved={() => {
+              setProjectInitial(null);
+              refreshDocumenti();
+              setStep("list");
+            }}
           />
         </PageContent>
       </PageLayout>
