@@ -59,7 +59,7 @@ In `docs/ui-v2/report/pdf/`:
 | `zztest-offerta-v2.pdf` | offerta, 7 posizioni in 5 capitoli, 2 pagine |
 | `zztest-conferma-v2.pdf` | conferma con offerta di riferimento, date di produzione e posa, 2 pagine |
 | `zztest-offerta-v2-posizioni-lunghe.pdf` | 22 posizioni lunghe, 5 pagine: capitoli che continuano e intestazione ripetuta |
-| `zztest-offerta-v2-senza-telefono-e-sito.pdf` | template senza telefono e sito: le due righe mancano in testata e nel piede |
+| `zztest-offerta-v2-senza-telefono-e-sito.pdf` | template senza telefono, sito, firmatario e validità: quelle righe non si stampano |
 
 Per rigenerarli: `WRITE_LAYOUT_V2_PDFS=1 npx jest __tests__/documenti/layout-v2-render.test.ts`. Senza la variabile, il test non scrive nulla. Controllo a vista fatto con il motore PDF di macOS: il grassetto è corretto. Con poppler (`pdftoppm`) il grassetto sembra assente, ma è solo la sostituzione del carattere fatta da quel visualizzatore.
 
@@ -74,11 +74,11 @@ Per rigenerarli: `WRITE_LAYOUT_V2_PDFS=1 npx jest __tests__/documenti/layout-v2-
 
    Un testo assente o vuoto lascia il predefinito («con piacere le inviamo l'offerta…», «Con i migliori saluti», ecc.). I campi compaiono nella finestra del template solo con UI v2, con il testo predefinito come suggerimento. I testi lunghi vanno a capo.
 5. **Appellativo.** Se nel destinatario c'è «a.c.a.», l'apertura è «Gentile {a.c.a.},». Se manca, è «Gentili signore e signori,».
-6. **Campi dei mockup omessi perché oggi non hanno una fonte** (non si stampano; «Vostro riferimento» e nome di chi firma vanno previsti, la fonte è in discussione):
-   - validità dell'offerta;
-   - «Vostro ordine / riferimento»;
-   - data di collaudo;
-   - nome di chi firma.
+6. **Campi aggiunti dopo le risposte dell'11.12.2026** (commit `8f3c56f`), tutti facoltativi; se manca il dato, la riga non si stampa:
+   - **Validità** (solo offerta): `testiDocumenti.OFFERTA.validita` nel template dello spazio, es. «30 giorni dalla data dell'offerta.». Si stampa nelle condizioni, dopo il termine di fornitura. La riga «Valida fino al …» in testata (mockup 16) non c'è: richiederebbe la validità in giorni, come numero.
+   - **Vostro riferimento** (offerta e conferma) e **Vostro ordine** (solo conferma): chiavi `riferimento` e `ordine` nel JSON `documenti.destinatario`, nessuna migration. Si stampano nei dati del documento. **Attenzione:** il salvataggio di oggi (`save-document.ts`) scrive solo le chiavi note del destinatario, quindi nessun documento le ha ancora. Il campo per compilarle arriva con il generatore v2 (L2-5).
+   - **Nome di chi firma**: `testiDocumenti.firmatario` nel template dello spazio, sotto la ditta nel riquadro dei saluti.
+   - Restano fuori: la data di collaudo (serve solo alla fattura finale, L2-3) e la riga «Dati:» (punto 2).
 7. **Capitoli.** Vengono solo dalle righe con `articolo_source = sell_product` e un prodotto con categoria. Le righe a mano o da magazzino vanno in «Altre posizioni». Un'offerta senza prodotti di vendita ha quindi un solo capitolo, «Altre posizioni».
 8. **Nome del file** v2: `offerta-26-214.pdf` e `conferma-d-ordine-26-231.pdf`.
 
@@ -103,6 +103,4 @@ Nessuna scrittura sul database. La rotta PDF non è mai stata chiamata in locale
 
 ## Prossimo passo
 
-L2-3 (fattura d'acconto e finale v2). Prima di iniziare mi fermo su due punti, perché cambiano ciò che vede il cliente:
-- i testi fissi del punto 4: vanno bene così per tutti gli spazi?
-- vanno aggiunti alla tabella e alla testata i campi omessi del punto 6?
+L2-3: fattura d'acconto e fattura finale con l'impaginazione v2.
