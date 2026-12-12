@@ -13,7 +13,10 @@ jest.mock("@/lib/site-context", () => ({
 jest.mock("@/lib/ui-version-settings.server", () => ({ getUiV2EnabledForSite: jest.fn(async () => true) }));
 jest.mock("@/lib/documenti-layout-settings.server", () => ({ getDocumentiLayoutV2EnabledForSite: jest.fn(async () => true) }));
 jest.mock("@/lib/documenti/get-site-document-template", () => ({ getSiteDocumentTemplateForType: jest.fn() }));
-jest.mock("@/lib/pdf-report-branding", () => ({ getPdfLogoBuffer: jest.fn(async () => null) }));
+jest.mock("@/lib/pdf-report-branding", () => ({
+  ...jest.requireActual("@/lib/pdf-report-branding"),
+  getPdfLogoBuffer: jest.fn(async () => null),
+}));
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -116,4 +119,76 @@ it("offerta in preparazione: PDF v2 con capitoli, riferimento e senza numero", a
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "zztest-anteprima-generatore-v2.pdf"), bytes);
   }
+});
+
+describe("tipi senza renderer v2: anteprima con il renderer di oggi", () => {
+  const tipi = ["SOLLECITO_PAGAMENTO", "LETTERA_UFFICIALE", "RISPOSTA_COMUNICAZIONE", "COMUNICAZIONE_GENERICA", "PREVENTIVO", "FATTURA"];
+  it.each(tipi)("%s: PDF, nessun errore", async (tipo) => {
+    jest.mocked(createClient).mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: "u" } } }) } } as never);
+    jest.mocked(createServiceClient).mockReturnValue(readOnlyClient({ documenti: [] }) as never);
+    jest.mocked(getSiteDocumentTemplateForType).mockResolvedValue(ZZTEST_TEMPLATE as never);
+    const res = await POST(
+      new NextRequest("http://localhost/api/documenti/anteprima", {
+        method: "POST",
+        headers: { "x-site-domain": "zztest", "content-type": "application/json" },
+        body: JSON.stringify({
+          taskId: null,
+          documento: {
+            tipoDocumento: tipo,
+            destinatario: { ragioneSociale: "ZZTEST Immobiliare SA", aca: null, via: "Via Stazione 8", cap: "6600", citta: "Locarno", clienteId: 9, isNuovo: false },
+            oggetto: "ZZTEST sollecito",
+            corpoTesto: null,
+            righe: [],
+            condizioniPagamento: [],
+          },
+        }),
+      }),
+    );
+    const body = await res.json();
+    expect({ status: res.status, error: body.error ?? null }).toEqual({ status: 200, error: null });
+    expect(body.renderer).toMatch(/classic|pdfme/);
+  });
+});
+
+describe("lettera su modello pdfme commerciale (es. Sollecito)", () => {
+  const commerciale = {
+    ...ZZTEST_TEMPLATE,
+    pdfmeTemplate: { basePdf: "data:application/pdf;base64,AA==", schemas: [{ tabellaRighe: { type: "table" }, totale: { type: "text" } }] },
+  };
+  const conLettera = {
+    ...ZZTEST_TEMPLATE,
+    pdfmeTemplate: { basePdf: "data:application/pdf;base64,AA==", schemas: [{ corpoTesto: { type: "text" } }] },
+  };
+
+  it("riconosce il caso solo per le lettere senza campo del testo", () => {
+    const { letteraSuModelloCommerciale } = jest.requireActual("@/lib/documenti/render-document-pdf.server");
+    expect(letteraSuModelloCommerciale("SOLLECITO_PAGAMENTO", commerciale)).toBe(true);
+    expect(letteraSuModelloCommerciale("LETTERA_UFFICIALE", conLettera)).toBe(false);
+    expect(letteraSuModelloCommerciale("PREVENTIVO", commerciale)).toBe(false);
+    expect(letteraSuModelloCommerciale("SOLLECITO_PAGAMENTO", ZZTEST_TEMPLATE)).toBe(false);
+  });
+
+  it("anteprima: PDF col renderer classico, nessun errore", async () => {
+    jest.mocked(createClient).mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: "u" } } }) } } as never);
+    jest.mocked(createServiceClient).mockReturnValue(readOnlyClient({ documenti: [] }) as never);
+    jest.mocked(getSiteDocumentTemplateForType).mockResolvedValue(commerciale as never);
+    const res = await POST(
+      new NextRequest("http://localhost/api/documenti/anteprima", {
+        method: "POST",
+        headers: { "x-site-domain": "zztest", "content-type": "application/json" },
+        body: JSON.stringify({
+          documento: {
+            tipoDocumento: "SOLLECITO_PAGAMENTO",
+            destinatario: { ragioneSociale: "ZZTEST SA", aca: null, via: null, cap: null, citta: null, clienteId: 9, isNuovo: false },
+            oggetto: "ZZTEST sollecito",
+            corpoTesto: "Vi ricordiamo il saldo.",
+            righe: [],
+            condizioniPagamento: [],
+          },
+        }),
+      }),
+    );
+    const body = await res.json();
+    expect({ status: res.status, renderer: body.renderer }).toEqual({ status: 200, renderer: "classic" });
+  });
 });

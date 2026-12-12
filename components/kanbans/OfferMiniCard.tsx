@@ -12,7 +12,14 @@ import {
 import { DateManager } from "../../package/utils/dates/date-manager";
 import { ManagerGuideButton } from "@/components/manager-guide";
 import { DASHBOARD_STATUS_TONE } from "@/lib/dashboard-status-tones";
-import { getOfferFollowUpHighlightState } from "@/lib/offers";
+import {
+  getOfferFollowUpHighlightState,
+  normalizeOfferFollowUps,
+  OFFER_FOLLOW_UP_HIGHLIGHT_DAYS,
+} from "@/lib/offers";
+import { useUiV2 } from "@/components/site-ui-version";
+import { KanbanCardV2Body } from "./v2/kanban-card-v2";
+import { cardDateV2, cardRicontattoV2, cardValueV2 } from "@/lib/ui-v2/kanban-card";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -53,6 +60,14 @@ interface OfferMiniCardProps {
   cardFieldConfig?: CardFieldConfig;
 }
 
+/** Colore della categoria del prodotto (il join può restituire un array). */
+function categoryColorOf(task: unknown): string | null {
+  const product = (task as { sellProduct?: { category?: unknown }; sell_product?: { category?: unknown } }) ?? {};
+  const raw = (product.sellProduct ?? product.sell_product)?.category;
+  const category = (Array.isArray(raw) ? raw[0] : raw) as { color?: string | null } | null | undefined;
+  return category?.color || null;
+}
+
 export default function OfferMiniCard({
   id,
   data,
@@ -62,6 +77,7 @@ export default function OfferMiniCard({
   cardFieldConfig,
 }: OfferMiniCardProps) {
   const { toast } = useToast();
+  const uiV2 = useUiV2();
 
   // La colonna Trattativa usa il layout compatto: applichiamo la config "small".
   const resolvedFieldConfig = useMemo(
@@ -357,6 +373,62 @@ export default function OfferMiniCard({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
+        {uiV2 ? (
+          /* UI v2: stessa card delle altre colonne, ricontatto nel piede.
+             Niente sfondo colorato né «Da N giorni». */
+          <div
+            ref={data.isPreview ? undefined : setNodeRef}
+            style={{
+              ...dragStyle,
+              opacity: isDragging ? 0.5 : 1,
+              cursor: data.isPreview ? "not-allowed" : "pointer",
+              borderLeftColor: categoryColorOf(data) ?? "#64748b",
+              borderLeftWidth: "4px",
+              borderLeftStyle: "solid",
+            }}
+            {...(data.isPreview ? {} : { ...listeners, ...attributes })}
+            onClick={handleClick}
+            onContextMenu={(e) => e.preventDefault()}
+            data-testid="trattativa-card-v2"
+            className={`fdm-kanban-card relative mb-2 w-full select-none overflow-clip rounded-r-xl rounded-l-sm border-y border-r border-slate-700/70 bg-slate-50 shadow-sm ring-1 ring-transparent transition-all duration-200 hover:shadow-md hover:ring-slate-600/70 dark:bg-slate-900/70 ${
+              data.isPreview ? "cursor-not-allowed opacity-75" : ""
+            }`}
+          >
+            <KanbanCardV2Body
+              flag={
+                isFieldVisible("countryFlag") && clientCountryCode ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`https://flagcdn.com/w40/${clientCountryCode}.png`}
+                    alt={clientCountryCode.toUpperCase()}
+                    title={clientCountryCode.toUpperCase()}
+                    className="h-4 w-4 shrink-0 rounded-[3px] border border-slate-300 object-cover dark:border-slate-600"
+                    loading="lazy"
+                    draggable={false}
+                  />
+                ) : null
+              }
+              code={isFieldVisible("projectCode") ? data.unique_code : null}
+              date={isFieldVisible("date") ? cardDateV2(data.sent_date || data.sentDate || null) : null}
+              alert={null}
+              clientName={isFieldVisible("client") && clientName !== "-" ? clientName : null}
+              objectName={isFieldVisible("objectName") ? data.name?.trim() || null : null}
+              location={isFieldVisible("location") ? data.luogo?.trim() || null : null}
+              pieces={
+                isFieldVisible("pieces") && piecesOrPositions.value > 0
+                  ? `${piecesOrPositions.value} ${piecesOrPositions.label}`
+                  : null
+              }
+              value={isFieldVisible("value") ? cardValueV2(data.sellPrice) : null}
+              ricontatto={cardRicontattoV2({
+                sentDate: data.sent_date || data.sentDate || null,
+                ultimoContatto: normalizeOfferFollowUps(data)[0] ?? null,
+                giorniDopoContatto: OFFER_FOLLOW_UP_HIGHLIGHT_DAYS,
+                giorniDopoInvio: 7,
+              })}
+            />
+          </div>
+        ) : (
         <div
           ref={data.isPreview ? undefined : setNodeRef}
           style={{
@@ -463,6 +535,7 @@ export default function OfferMiniCard({
             </div>
           </div>
         </div>
+        )}
       </ContextMenuTrigger>
 
       <ContextMenuContent>

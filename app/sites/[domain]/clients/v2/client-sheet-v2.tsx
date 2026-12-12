@@ -25,6 +25,7 @@ import {
 } from "@/lib/ui-v2/client-sheet";
 import { buildProjectHistory } from "@/lib/ui-v2/project-history";
 import type { ClientSheetData } from "./fetch-client-sheet";
+import { formatPhoneCH, telHref } from "@/lib/ui-v2/phone";
 
 type TaskFilter = "all" | "open" | "offer" | "work" | "invoice";
 type HistoryFilter = "all" | "offer" | "work" | "invoice" | "notes";
@@ -148,7 +149,7 @@ export function ClientSheetV2({ domain, data }: { domain: string; data: ClientSh
     const entries = buildProjectHistory(actions as any[], { kanbans: kanbans as any[] });
     const byKey = new Map((actions as any[]).map((a) => [String(a.id), a]));
     return entries.map((e) => {
-      const action = byKey.get(e.key);
+      const action = byKey.get(e.actionKey);
       const cardId = Number(action?.cardId);
       return {
         ...e,
@@ -202,9 +203,9 @@ export function ClientSheetV2({ domain, data }: { domain: string; data: ClientSh
           {client.code ? <span>Codice {client.code}</span> : null}
           {language ? <span>Lingua {language}</span> : null}
           {phone ? (
-            <a href={`tel:${phone}`} className="inline-flex items-center gap-1.5 hover:underline">
+            <a href={telHref(phone)} className="inline-flex items-center gap-1.5 hover:underline">
               <Phone className="h-4 w-4" aria-hidden />
-              {phone}
+              {formatPhoneCH(phone)}
             </a>
           ) : null}
           {client.email ? (
@@ -377,8 +378,8 @@ export function ClientSheetV2({ domain, data }: { domain: string; data: ClientSh
                 ["Indirizzo", address || null],
                 ["Indirizzo secondario", client.addressSecondary || client.addressExtra || null],
                 ["Paese", countryName(client.countryCode)],
-                ["Telefono fisso", client.landlinePhone || null],
-                ["Cellulare", client.mobilePhone || null],
+                ["Telefono fisso", client.landlinePhone ? formatPhoneCH(client.landlinePhone) : null],
+                ["Cellulare", client.mobilePhone ? formatPhoneCH(client.mobilePhone) : null],
                 ["E-mail", client.email || null],
               ].map(([label, value]) => (
                 <div key={label as string} className="flex min-w-0 flex-col gap-0.5">
@@ -508,8 +509,8 @@ export function ClientSheetV2({ domain, data }: { domain: string; data: ClientSh
                       <span className="text-[length:var(--v2-fs-secondary)] text-muted-foreground">{c.role}</span>
                     ) : null}
                     {c.phone ? (
-                      <a href={`tel:${c.phone}`} className="hover:underline">
-                        {c.phone}
+                      <a href={telHref(c.phone)} className="hover:underline">
+                        {formatPhoneCH(c.phone)}
                       </a>
                     ) : null}
                     {c.email ? (

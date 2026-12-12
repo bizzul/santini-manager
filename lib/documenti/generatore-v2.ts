@@ -6,6 +6,8 @@ import { calcolaTotaleRiga, roundCurrency } from "@/lib/documenti/calcolo-totali
 import { groupRigheByCapitolo, salutationFor } from "@/lib/documenti/layout-v2/model";
 import { sellProductIdOfRiga } from "@/lib/documenti/layout-v2/build-input";
 import type { RigaArricchita } from "@/validation/documenti/extracted-document";
+import { isCommercialType } from "@/lib/documenti/document-types";
+import { assignArtCodes } from "@/lib/documenti/art-codes";
 
 type ClienteLike = {
   businessName?: string | null;
@@ -145,6 +147,32 @@ export type GeneratoreDraftV2 = {
    */
   progettoNato: boolean;
 };
+
+/** Tipi in prima fila nel passo 1 (controllo a schermo dell'11.12.2026). */
+export const TIPI_PRIMA_FILA_V2 = ["OFFERTA", "CONFERMA", "FATTURA_ACCONTO", "FATTURA_FINALE", "FATTURA"] as const;
+
+/** Prima fila nell'ordine fisso, il resto nel menù «Altro» (ordine di oggi). */
+export function tipiDocumentoV2<T extends { id: string }>(tipi: T[]): { primari: T[]; altri: T[] } {
+  const primari = TIPI_PRIMA_FILA_V2.map((id) => tipi.find((t) => t.id === id)).filter((t): t is T => Boolean(t));
+  const altri = tipi.filter((t) => !(TIPI_PRIMA_FILA_V2 as readonly string[]).includes(t.id));
+  return { primari, altri };
+}
+
+/**
+ * Colonna «Art.» del passo 2: il codice che il PDF stamperà. Nei documenti
+ * commerciali è posizionale (HO-01, HO-02, TR-01 per il trasporto), assegnato
+ * al salvataggio da `prepareDocumentoForPersist`; negli altri il codice della
+ * riga o quello interno della configurazione.
+ */
+export function codiciArtEditor(
+  tipoDocumento: string,
+  righe: Array<{ isTrasporto?: boolean | null; art?: string | null; configurazione?: { internalCode?: string | null } | null }>,
+): string[] {
+  if (isCommercialType(tipoDocumento)) {
+    return assignArtCodes(righe.map((r) => ({ isTrasporto: Boolean(r.isTrasporto) })));
+  }
+  return righe.map((r) => r.art ?? r.configurazione?.internalCode ?? "");
+}
 
 export function emptyDraftV2(over: Partial<GeneratoreDraftV2> = {}): GeneratoreDraftV2 {
   return {

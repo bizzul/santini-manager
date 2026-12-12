@@ -15,6 +15,8 @@ import {
 import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { DashboardPageV2 } from "@/components/dashboard/v2/dashboard-page-v2";
+import { StatTilesV2 } from "@/components/dashboard/v2/stat-tiles-v2";
+import { produzioneTilesV2 } from "@/lib/ui-v2/dashboard-tiles";
 
 export async function generateMetadata({
   params,
@@ -71,11 +73,11 @@ export default async function ProduzioneDashboardPage({
     return (
       <DashboardPageV2
         tabs={<DashboardTabs />}
-        title={verticalProfile.pageCopy.productionTitle}
-        subtitle={verticalProfile.pageCopy.productionSubtitle}
+        title={`Dashboard · ${verticalProfile.dashboardTabs.produzione}`}
+        subtitle="Carico dei reparti, termini e commesse nei calendari."
       >
         {dashboardData.hasProduzionCategory && dashboardData.kanbanStatus.length > 0 && (
-          <ProduzioneStatusCards data={dashboardData.kanbanStatus} domain={domain} />
+          <StatTilesV2 tiles={produzioneTilesV2(dashboardData, domain)} />
         )}
         <ProduzioneCalendarWeeklySummary
           data={dashboardData.calendarWeeklySummary}

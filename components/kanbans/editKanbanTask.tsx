@@ -118,6 +118,7 @@ import { ProjectTypedCommentsField } from "@/components/project/ProjectTypedComm
 import Link from "next/link";
 import { useUiV2 } from "@/components/site-ui-version";
 import { V2Button } from "@/components/table/v2/controls";
+import { DateInputV2 } from "@/components/table/v2/date-input";
 import {
   GenerateDocumentMenuV2,
   MoneyInputV2,
@@ -129,7 +130,8 @@ import {
 } from "@/components/kanbans/v2/project-sheet-v2";
 import { computeProjectProgress } from "@/lib/ui-v2/project-progress";
 import { buildProjectHistory } from "@/lib/ui-v2/project-history";
-import { toDayKey } from "@/lib/ui-v2/format";
+import { formatDateCH, toDayKey } from "@/lib/ui-v2/format";
+import { formatPhoneCH, telHref } from "@/lib/ui-v2/phone";
 import { TASK_COMMENT_TYPES } from "@/lib/task-typed-comments";
 import { getProjectSheetData } from "@/app/sites/[domain]/projects/actions/get-project-sheet-data.action";
 import { archiveItem } from "@/app/sites/[domain]/kanban/actions/archived-item-action";
@@ -274,6 +276,7 @@ function PlanningDateField({
   weekendDisabled,
   emptyLabel = "Seleziona data",
   className,
+  uiV2 = false,
 }: {
   name: string;
   label: string;
@@ -282,6 +285,8 @@ function PlanningDateField({
   weekendDisabled?: (date: Date) => boolean;
   emptyLabel?: string;
   className?: string;
+  /** UI v2: data sempre in gg.mm.aaaa. */
+  uiV2?: boolean;
 }) {
   return (
     <FormField
@@ -303,7 +308,9 @@ function PlanningDateField({
                 >
                   <span className="min-w-0 truncate">
                     {field.value
-                      ? field.value.toLocaleDateString("it-IT")
+                      ? uiV2
+                        ? formatDateCH(field.value)
+                        : field.value.toLocaleDateString("it-IT")
                       : emptyLabel}
                   </span>
                   <CalendarIcon className="ml-auto h-4 w-4 shrink-0 opacity-50" />
@@ -1742,8 +1749,8 @@ const EditTaskKanban = ({
     });
   }, [uiV2, watchedProgressDates, selectedKanbanId, selectedColumnId, resource?.offer_send_date, kanbans, sheetData]);
   const historyEntries = useMemo(
-    () => (uiV2 ? buildProjectHistory(sheetData.actions, { kanbans }) : []),
-    [uiV2, sheetData.actions, kanbans],
+    () => (uiV2 ? buildProjectHistory(sheetData.actions, { kanbans, collaborators: availableCollaborators }) : []),
+    [uiV2, sheetData.actions, kanbans, availableCollaborators],
   );
 
   // Add null check for resource after all hooks and functions
@@ -2109,8 +2116,6 @@ const EditTaskKanban = ({
                     TASK_COMMENT_TYPES.filter((type) => (watchedTypedComments?.[type] ?? "").trim()).length ||
                     undefined
                   }
-                  fill
-                  bodyClassName="overflow-hidden pr-0"
                 >
                   <ProjectCommentsV2
                     control={form.control}
@@ -2146,6 +2151,7 @@ const EditTaskKanban = ({
                         </label>
                       </div>
                       <PlanningDateField
+                        uiV2
                         name="produzione_data_fine"
                         label="Data fine produzione"
                         control={form.control}
@@ -2161,6 +2167,7 @@ const EditTaskKanban = ({
                       <div className="flex flex-col gap-2 border-t border-[var(--v2-divider)] pt-3">
                         <h3 className="font-semibold">Fatturazione</h3>
                         <PlanningDateField
+                          uiV2
                           name="data_fatturazione"
                           label="Data di fatturazione"
                           control={form.control}
@@ -2172,6 +2179,7 @@ const EditTaskKanban = ({
                       <h3 className="font-semibold">Posa</h3>
                       <div className="flex min-w-0 items-start gap-2">
                         <PlanningDateField
+                          uiV2
                           name="posa_data_inizio"
                           label="Data inizio"
                           control={form.control}
@@ -2189,6 +2197,7 @@ const EditTaskKanban = ({
                       </div>
                       <div className="flex min-w-0 items-start gap-2">
                         <PlanningDateField
+                          uiV2
                           name="posa_data_fine"
                           label="Data fine"
                           control={form.control}
@@ -2232,11 +2241,10 @@ const EditTaskKanban = ({
                           <div className="grid grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] items-end gap-2">
                             <label className="flex min-w-0 flex-col gap-1">
                               <span className={v2Label}>Data ordinazione</span>
-                              <Input
-                                type="date"
+                              <DateInputV2
                                 value={ts.orderDate ? ts.orderDate.split("T")[0] : ""}
-                                onChange={async (e) => {
-                                  const nextOrderDate = e.target.value;
+                                onValueChange={async (valore) => {
+                                  const nextOrderDate = valore;
                                   const nextDeliveryDate =
                                     ts.supplyDays !== null
                                       ? nextOrderDate
@@ -2302,11 +2310,10 @@ const EditTaskKanban = ({
                             </label>
                             <label className="flex min-w-0 flex-col gap-1">
                               <span className={v2Label}>Data consegna</span>
-                              <Input
-                                type="date"
+                              <DateInputV2
                                 value={ts.deliveryDate ? ts.deliveryDate.split("T")[0] : ""}
-                                onChange={async (e) => {
-                                  const nextDeliveryDate = e.target.value;
+                                onValueChange={async (valore) => {
+                                  const nextDeliveryDate = valore;
                                   const nextOrderDate =
                                     ts.supplyDays !== null
                                       ? nextDeliveryDate
@@ -2352,12 +2359,11 @@ const EditTaskKanban = ({
                       </label>
                       <label className="flex min-w-0 flex-col gap-1">
                         <span className={v2Label}>Ordinazione</span>
-                        <Input
+                        <DateInputV2
                           ref={newOrderDateInputRef}
-                          type="date"
                           value={newOrderDate}
-                          onChange={(e) => {
-                            const nextOrderDate = e.target.value;
+                          onValueChange={(valore) => {
+                            const nextOrderDate = valore;
                             setNewOrderDate(nextOrderDate);
                             if (!nextOrderDate && newSupplyDays) {
                               setNewDeliveryDate("");
@@ -2392,12 +2398,11 @@ const EditTaskKanban = ({
                       </label>
                       <label className="flex min-w-0 flex-col gap-1">
                         <span className={v2Label}>Fornitura</span>
-                        <Input
+                        <DateInputV2
                           ref={newDeliveryDateInputRef}
-                          type="date"
                           value={newDeliveryDate}
-                          onChange={(e) => {
-                            const nextDeliveryDate = e.target.value;
+                          onValueChange={(valore) => {
+                            const nextDeliveryDate = valore;
                             setNewDeliveryDate(nextDeliveryDate);
                             if (!nextDeliveryDate && newSupplyDays) {
                               setNewOrderDate("");
@@ -2449,8 +2454,8 @@ const EditTaskKanban = ({
                           <span className="flex items-start gap-2 [overflow-wrap:anywhere]">
                             <Phone className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-label="Telefono" />
                             {contactPhone ? (
-                              <a href={`tel:${contactPhone}`} className="hover:underline">
-                                {contactPhone}
+                              <a href={telHref(contactPhone)} className="hover:underline">
+                                {formatPhoneCH(contactPhone)}
                               </a>
                             ) : (
                               <span className="text-muted-foreground">Non disponibile</span>

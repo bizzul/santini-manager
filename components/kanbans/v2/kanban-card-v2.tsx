@@ -25,10 +25,27 @@ export type KanbanCardV2Person = {
   picture?: string | null;
 };
 
+/** Badge corto della card: testo breve, frase intera in tooltip e aria-label. */
+export function KanbanCardV2Badge({ alert, filled }: { alert: NonNullable<CardAlert>; filled?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "fdm-kanban-badge inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-md px-1.5 text-[length:var(--v2-fs-secondary)] font-semibold leading-none tabular-nums",
+        filled ? "bg-black/25" : ALERT_TONE[alert.tone],
+      )}
+      data-tone={alert.tone}
+      title={alert.label}
+      aria-label={alert.label}
+    >
+      <span aria-hidden={alert.label ? true : undefined}>{alert.text}</span>
+    </span>
+  );
+}
+
 export function KanbanCardV2Body({
   code,
   flag,
-  dateLabel,
+  date,
   alert,
   clientName,
   onOpenClient,
@@ -41,12 +58,14 @@ export function KanbanCardV2Body({
   suppliers,
   progress,
   people,
+  ricontatto,
   filled,
 }: {
   /** Codice (bottone o testo, come nella card di oggi). */
   code?: ReactNode;
   flag?: ReactNode;
-  dateLabel?: string | null;
+  /** «18.12»; la settimana nel tooltip. */
+  date?: { text: string; title?: string | null } | null;
   alert: CardAlert;
   clientName?: string | null;
   onOpenClient?: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -60,46 +79,42 @@ export function KanbanCardV2Body({
   suppliers?: ReactNode;
   progress?: { percent: number } | null;
   people?: KanbanCardV2Person[];
+  /** Colonna Trattativa: «Ricontatto 20.11» con il suo badge, nel piede. */
+  ricontatto?: { text: string; alert: NonNullable<CardAlert> } | null;
   /** Card piena (Fatturazione): testo chiaro sul colore di oggi. */
   filled?: boolean;
 }) {
   const hasMeta = Boolean(location || pieces || value || emptyValueLabel);
   const peopleView = people && people.length > 0 ? cardPeopleV2(people, 3) : null;
   const hasFooter = Boolean(progress || peopleView);
+  const hasHeadRight = Boolean(date || alert);
 
   return (
     <div
       className={cn(
-        "fdm-v2-card flex flex-col gap-1 px-3 py-2.5",
+        "fdm-v2-card flex min-w-0 flex-col gap-1.5 px-3 py-2.5",
         filled ? "text-white [&_*]:text-white" : "text-foreground",
       )}
     >
-      {/* Prima riga: il codice non si restringe mai; data · settimana e avviso
-          stanno a destra e, se lo spazio non basta, vanno a capo sotto
-          (allineati a destra) invece di sovrapporsi al codice. */}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[length:var(--v2-fs-body)] font-bold">
+      {/* Testata su una riga: codice a sinistra, data e badge a destra.
+          Data e badge non si restringono; il codice, se proprio manca spazio,
+          si tronca invece di sovrapporsi. */}
+      <div className="flex min-w-0 flex-nowrap items-center justify-between gap-2" data-testid="card-head">
+        <div className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[length:var(--v2-fs-body)] font-bold">
           {flag}
-          {code}
+          <span className="min-w-0 truncate">{code}</span>
         </div>
-        {dateLabel || alert ? (
-          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-1">
-            {dateLabel ? (
-              <span className="whitespace-nowrap text-[length:var(--v2-fs-secondary)] text-muted-foreground tabular-nums">
-                {dateLabel}
-              </span>
-            ) : null}
-            {alert ? (
+        {hasHeadRight ? (
+          <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
+            {date ? (
               <span
-                className={cn(
-                  "fdm-kanban-badge whitespace-nowrap rounded-md px-1.5 py-0.5 text-[length:var(--v2-fs-secondary)] font-semibold",
-                  filled ? "bg-black/25" : ALERT_TONE[alert.tone],
-                )}
-                data-tone={alert.tone}
+                className="whitespace-nowrap text-[length:var(--v2-fs-secondary)] text-muted-foreground tabular-nums"
+                title={date.title ?? undefined}
               >
-                {alert.text}
+                {date.text}
               </span>
             ) : null}
+            {alert ? <KanbanCardV2Badge alert={alert} filled={filled} /> : null}
           </div>
         ) : null}
       </div>
@@ -109,7 +124,7 @@ export function KanbanCardV2Body({
           <button
             type="button"
             onClick={onOpenClient}
-            className="w-full rounded-sm text-left text-[length:var(--v2-fs-body)] font-semibold leading-[1.3] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-full min-w-0 rounded-sm text-left text-[length:var(--v2-fs-body)] font-semibold leading-[1.3] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="line-clamp-2 [overflow-wrap:anywhere]">{clientName}</span>
           </button>
@@ -127,22 +142,31 @@ export function KanbanCardV2Body({
       ) : null}
 
       {hasMeta ? (
-        <div className="flex min-w-0 items-center justify-between gap-2 text-[length:var(--v2-fs-secondary)] text-muted-foreground">
-          <span className="flex min-w-0 items-center gap-1">
+        /* Luogo · pezzi a sinistra (il luogo si tronca con «…»), valore sempre
+           visibile a destra e mai a capo. */
+        <div
+          className="flex min-w-0 items-center justify-between gap-2 text-[length:var(--v2-fs-secondary)] text-muted-foreground"
+          data-testid="card-meta"
+        >
+          <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
             {location ? (
               <>
                 <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{location}</span>
+                <span className="min-w-0 truncate" title={location}>
+                  {location}
+                </span>
               </>
             ) : null}
-            {pieces ? <span className="shrink-0">{location ? `· ${pieces}` : pieces}</span> : null}
+            {pieces ? (
+              <span className="shrink-0 whitespace-nowrap">{location ? `· ${pieces}` : pieces}</span>
+            ) : null}
           </span>
           {value ? (
-            <span className="shrink-0 text-[length:var(--v2-fs-control)] font-semibold text-foreground tabular-nums">
+            <span className="shrink-0 whitespace-nowrap text-[length:var(--v2-fs-control)] font-semibold text-foreground tabular-nums">
               {value}
             </span>
           ) : emptyValueLabel ? (
-            <span className="shrink-0">{emptyValueLabel}</span>
+            <span className="shrink-0 whitespace-nowrap">{emptyValueLabel}</span>
           ) : null}
         </div>
       ) : null}
@@ -154,11 +178,14 @@ export function KanbanCardV2Body({
       {suppliers}
 
       {hasFooter ? (
-        <div className="mt-1 flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           {progress ? (
             <>
               <div
-                className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+                className={cn(
+                  "h-1.5 min-w-[40px] flex-1 overflow-hidden rounded-full",
+                  filled ? "bg-black/25" : "bg-slate-200 dark:bg-[#2B303A]",
+                )}
                 role="progressbar"
                 aria-valuenow={progress.percent}
                 aria-valuemin={0}
@@ -166,11 +193,11 @@ export function KanbanCardV2Body({
                 aria-label="Avanzamento"
               >
                 <div
-                  className={cn("h-full", filled ? "bg-white/80" : "bg-[hsl(var(--status-done-fg))]")}
+                  className={cn("h-full rounded-full", filled ? "bg-white/80" : "bg-[#3AC586]")}
                   style={{ width: `${Math.max(0, Math.min(100, progress.percent))}%` }}
                 />
               </div>
-              <span className="text-[length:var(--v2-fs-secondary)] text-muted-foreground tabular-nums">
+              <span className="shrink-0 whitespace-nowrap text-[length:var(--v2-fs-secondary)] text-muted-foreground tabular-nums">
                 {progress.percent}%
               </span>
             </>
@@ -184,10 +211,8 @@ export function KanbanCardV2Body({
                   key={person.id}
                   title={person.name}
                   className={cn(
-                    "flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full text-[length:var(--v2-fs-secondary)] font-semibold leading-none",
-                    filled
-                      ? "bg-black/25"
-                      : "bg-muted text-foreground ring-1 ring-[color:var(--v2-divider)]",
+                    "flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full text-[11px] font-semibold leading-none",
+                    filled ? "bg-black/25" : "bg-slate-200 text-foreground dark:bg-[#2B303A]",
                   )}
                 >
                   {person.picture ? (
@@ -205,8 +230,8 @@ export function KanbanCardV2Body({
                 <li
                   title={peopleView.hidden.map((p) => p.name).join(", ")}
                   className={cn(
-                    "flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full px-1.5 text-[length:var(--v2-fs-secondary)] font-semibold leading-none tabular-nums",
-                    filled ? "bg-black/25" : "bg-muted text-muted-foreground",
+                    "flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1 text-[11px] font-semibold leading-none tabular-nums",
+                    filled ? "bg-black/25" : "bg-slate-200 text-muted-foreground dark:bg-[#2B303A]",
                   )}
                 >
                   <span aria-hidden="true">{peopleView.moreLabel}</span>
@@ -217,6 +242,16 @@ export function KanbanCardV2Body({
               ) : null}
             </ul>
           ) : null}
+        </div>
+      ) : null}
+
+      {ricontatto ? (
+        <div
+          className="flex min-w-0 items-center justify-between gap-2 border-t border-[color:var(--v2-divider)] pt-1.5 text-[length:var(--v2-fs-secondary)] text-muted-foreground"
+          data-testid="card-ricontatto"
+        >
+          <span className="min-w-0 truncate">{ricontatto.text}</span>
+          <KanbanCardV2Badge alert={ricontatto.alert} filled={filled} />
         </div>
       ) : null}
     </div>

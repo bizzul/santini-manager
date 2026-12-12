@@ -21,7 +21,11 @@ jest.mock("@/hooks/use-document-allegati", () => ({
 jest.mock("../categorie-selector", () => ({ CategorieSelector: () => null }));
 jest.mock("../v2/generatore-layout-v2", () => ({
   ...jest.requireActual("../v2/generatore-layout-v2"),
-  GeneratoreLayoutV2: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  GeneratoreLayoutV2: ({ children, preview }: { children: React.ReactNode; preview?: React.ReactNode }) => (
+    <div data-testid="layout-v2" data-preview={preview ? "si" : "no"}>
+      {children}
+    </div>
+  ),
   AnteprimaDocumentoV2: () => null,
   useAnteprimaV2: () => ({ capitoli: [] }),
 }));
@@ -34,14 +38,14 @@ jest.mock("../v2/passo-posizioni-v2", () => ({
 }));
 jest.mock("../contesto-step", () => ({
   ContestoStep: ({ onElabora }: { onElabora: () => void }) => (
-    <button type="button" onClick={onElabora}>
+    <button type="button" onClick={onElabora} data-v2={String(jest.requireActual("../wizard-ui").useWizardV2())}>
       Elabora
     </button>
   ),
 }));
 jest.mock("../document-review-form", () => ({
   DocumentReviewForm: (p: Record<string, unknown>) => (
-    <output data-testid="review">
+    <output data-testid="review" data-v2={String(jest.requireActual("../wizard-ui").useWizardV2())}>
       {JSON.stringify({
         documentoId: p.documentoId,
         taskId: p.taskId,
@@ -131,10 +135,17 @@ describe("generatore v2: «Salva bozza»", () => {
     // Fino alla verifica: il salvataggio definitivo usa lo stesso documento e la stessa card.
     fireEvent.click(screen.getByRole("button", { name: "Avanti: posizioni" }));
     fireEvent.click(screen.getByRole("button", { name: "Avanti: condizioni" }));
+    const elabora = screen.getByRole("button", { name: "Elabora" });
+    expect(elabora.closest("[data-testid='layout-v2']")?.getAttribute("data-preview")).toBe("si");
+    expect(elabora.getAttribute("data-v2")).toBe("true");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Elabora" }));
     });
-    const review = JSON.parse(screen.getByTestId("review").textContent!);
+    // Passi 3 e 4 come i passi 1–2: due colonne con l'anteprima, scala v2.
+    const reviewEl = screen.getByTestId("review");
+    expect(reviewEl.closest("[data-testid='layout-v2']")?.getAttribute("data-preview")).toBe("si");
+    expect(reviewEl.getAttribute("data-v2")).toBe("true");
+    const review = JSON.parse(reviewEl.textContent!);
     expect(review).toEqual({
       documentoId: "doc-zztest",
       taskId: 501,
@@ -144,13 +155,26 @@ describe("generatore v2: «Salva bozza»", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("cliente scritto a mano: «Salva bozza» spento con il messaggio, nessuna chiamata", async () => {
+  it("cliente scritto a mano: nessun messaggio all'apertura; dopo un tentativo, sotto il campo e nessuna chiamata", async () => {
     renderWizard({ destMode: "manuale", entityId: null, ragioneSociale: "ZZTEST Nuovo Cliente", oggetto: "ZZTEST" });
+    expect(screen.queryByText(MESSAGGIO_CLIENTE_ANAGRAFICA)).toBeNull();
     const bottone = screen.getByRole("button", { name: "Salva bozza" });
-    expect(bottone).toHaveProperty("disabled", true);
-    expect(screen.getAllByText(MESSAGGIO_CLIENTE_ANAGRAFICA).length).toBeGreaterThan(0);
-    fireEvent.click(bottone);
+    expect(bottone).toHaveProperty("disabled", false);
+    await act(async () => {
+      fireEvent.click(bottone);
+    });
+    const msg = screen.getByText(MESSAGGIO_CLIENTE_ANAGRAFICA);
+    expect(msg.id).toBe("gen-cliente-errore");
+    // Sotto il campo del destinatario, non nella testata accanto a «Salva bozza».
+    expect(msg.closest("[data-gen-panel], section, fieldset, div")?.contains(screen.getByLabelText("Ragione sociale o nome"))).toBe(true);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("cliente scritto a mano: «Avanti» non passa al passo 2 e mostra il messaggio", () => {
+    renderWizard({ destMode: "manuale", entityId: null, ragioneSociale: "ZZTEST Nuovo Cliente", oggetto: "ZZTEST" });
+    fireEvent.click(screen.getByRole("button", { name: "Avanti: posizioni" }));
+    expect(screen.getByText(MESSAGGIO_CLIENTE_ANAGRAFICA)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Avanti: condizioni" })).toBeNull();
   });
 
   it("senza salvare non parte nessuna chiamata di salvataggio", () => {

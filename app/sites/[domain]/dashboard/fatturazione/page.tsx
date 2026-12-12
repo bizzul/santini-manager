@@ -16,6 +16,8 @@ import {
 import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { DashboardPageV2, DashboardGridV2 } from "@/components/dashboard/v2/dashboard-page-v2";
+import { StatTilesV2 } from "@/components/dashboard/v2/stat-tiles-v2";
+import { fatturazioneTilesV2 } from "@/lib/ui-v2/dashboard-tiles";
 
 export async function generateMetadata({
   params,
@@ -94,11 +96,7 @@ export default async function FatturazioneDashboardPage({
         title="Dashboard · Fatturazione"
         subtitle="Fatture da emettere, da incassare e incassi."
       >
-        <FatturazioneStatusCards
-          data={dashboardData.invoiceStatus}
-          kanbanIdentifier={dashboardData.invoiceKanbanIdentifier}
-          domain={domain}
-        />
+        <StatTilesV2 tiles={fatturazioneTilesV2(dashboardData, domain)} />
         <DashboardGridV2>
           <AgingFattureChart
             data={dashboardData.agingData}

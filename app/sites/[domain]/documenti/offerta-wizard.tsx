@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -35,7 +35,7 @@ import {
 } from "@/lib/documenti/offerta-template";
 import { ContestoStep } from "./contesto-step";
 import { DocumentReviewForm } from "./document-review-form";
-import { OW } from "./wizard-ui";
+import { OW, OW_V2, WizardTokensContext } from "./wizard-ui";
 import { getVisibleDocumentTypes } from "@/lib/documenti/document-types";
 import {
   draftWithCliente,
@@ -193,6 +193,9 @@ export function OffertaWizard({
   }));
   const [salvaBozzaInCorso, setSalvaBozzaInCorso] = useState(false);
   const [nuovoClienteAperto, setNuovoClienteAperto] = useState(false);
+  // Il messaggio sul cliente compare solo dopo un tentativo (salvare o
+  // passare al passo 2), sotto il campo; mai all'apertura.
+  const [tentatoSenzaCliente, setTentatoSenzaCliente] = useState(false);
   const [clientiCreati, setClientiCreati] = useState<ClienteOption[]>([]);
   const clientiTutti = useMemo(
     () => [...clientiCreati.filter((c) => !clients.some((x) => x.id === c.id)), ...clients],
@@ -222,13 +225,14 @@ export function OffertaWizard({
 
   // Generatore v2: bozza del passo 1 e anteprima dei passi 1–2.
   const [draft, setDraft] = useState<GeneratoreDraftV2>(() => emptyDraftV2(initialDraft));
-  const isV2Step = uiV2Enabled && (passo === "impostazione" || passo === "posizioni");
+  // Anteprima a destra in tutti i passi del generatore v2 (1–4).
+  const isV2Step = uiV2Enabled;
   // Solo con UI v2 il wizard si ridisegna a ogni modifica (per l'anteprima).
   useWatch({ control: form.control, disabled: !uiV2Enabled });
   const watchedDoc = form.getValues();
   const documentoAnteprima: DocumentoArricchito | null = !isV2Step
     ? null
-    : passo === "posizioni"
+    : passo !== "impostazione"
       ? watchedDoc
       : {
           ...documentoVuoto(draftToBozza(draft) as BozzaPasso1),
@@ -242,7 +246,7 @@ export function OffertaWizard({
   const anteprima = useAnteprimaV2({
     domain,
     documento: documentoAnteprima,
-    taskId: passo === "posizioni" ? (bozza?.taskId ?? null) : draft.taskId,
+    taskId: passo === "impostazione" ? draft.taskId : (salvato.taskId ?? bozza?.taskId ?? null),
   });
   const showDiscount =
     getDocumentTypeConfig(tipoDocumento)?.showDiscount ?? true;
@@ -308,7 +312,12 @@ export function OffertaWizard({
   /** «Salva bozza»: primo salvataggio crea card e documento, i successivi li aggiornano. */
   const salvaBozza = async () => {
     const documento = documentoCorrenteV2();
-    if (bloccoSalvataggioV2(documento)) return;
+    const blocco = bloccoSalvataggioV2(documento);
+    if (blocco) {
+      setTentatoSenzaCliente(true);
+      if (passo !== "impostazione") toast({ variant: "destructive", description: blocco });
+      return;
+    }
     if (!documento.oggetto?.trim()) {
       toast({ variant: "destructive", description: "Scrivi l'oggetto prima di salvare la bozza." });
       return;
@@ -362,6 +371,12 @@ export function OffertaWizard({
 
   /** v2: tornando al passo 1 e poi avanti, le posizioni già scritte restano. */
   const avviaDaPasso1V2 = () => {
+    // Un'offerta senza cliente dell'anagrafica non si potrebbe salvare: si
+    // ferma qui, con il messaggio sotto il campo Cliente.
+    if (bloccoSalvataggioV2(documentoCorrenteV2())) {
+      setTentatoSenzaCliente(true);
+      return;
+    }
     const b = draftToBozza(draft) as BozzaPasso1;
     const righeEsistenti = form.getValues("righe") ?? [];
     // Documento riaperto: condizioni e testi salvati restano anche senza posizioni.
@@ -585,17 +600,24 @@ export function OffertaWizard({
     [passo, indiceCorrente, passiVisibili, vaiA],
   );
 
+  // v2, passi 3 e 4: stesse due colonne dei passi 1–2, stessa anteprima a
+  // destra, componenti con la scala del generatore v2.
+  const conAnteprimaV2 = (contenuto: ReactNode) =>
+    uiV2Enabled ? (
+      <WizardTokensContext.Provider value={OW_V2}>
+        <GeneratoreLayoutV2 preview={<AnteprimaDocumentoV2 state={anteprima} />}>{contenuto}</GeneratoreLayoutV2>
+      </WizardTokensContext.Provider>
+    ) : (
+      contenuto
+    );
+
   return (
     <div className="offerta-wizard text-[var(--ow-text)]">
       <div className="mb-5 flex flex-wrap items-center gap-3">
         {stepper}
         {bozzaPossibile ? (
           <div className="ml-auto flex flex-wrap items-center gap-3">
-            {bloccoV2 ? (
-              <p role="alert" className="m-0 text-sm text-destructive">
-                {bloccoV2}
-              </p>
-            ) : salvato.documentoId ? (
+            {salvato.documentoId ? (
               <span className="text-xs text-[var(--ow-text-3)]">Bozza salvata</span>
             ) : null}
             <Button
@@ -603,7 +625,7 @@ export function OffertaWizard({
               variant="outline"
               className={OW.btnSecondary}
               onClick={salvaBozza}
-              disabled={salvaBozzaInCorso || Boolean(bloccoV2)}
+              disabled={salvaBozzaInCorso}
             >
               {salvaBozzaInCorso ? "Salvataggio..." : "Salva bozza"}
             </Button>
@@ -622,10 +644,12 @@ export function OffertaWizard({
               draft={draft}
               onChange={setDraft}
               onNuovoCliente={() => setNuovoClienteAperto(true)}
+              erroreCliente={tentatoSenzaCliente ? bloccoV2 : null}
               nextLabel={haPosizioni(draft.tipoDocumento) ? "Avanti: posizioni" : "Avanti: condizioni"}
               categorie={
                 haPosizioni(draft.tipoDocumento) ? (
                   <CategorieSelector
+                    incorporato
                     domain={domain}
                     value={categorieScelte}
                     onChange={setCategorieScelte}
@@ -720,7 +744,7 @@ export function OffertaWizard({
         </Form>
       ) : null}
 
-      {passo === "contesto" ? (
+      {passo === "contesto" ? conAnteprimaV2(
         <Form {...form}>
         {pianoV2 && pianoCorrente ? (
           <div className="mb-5">
@@ -750,10 +774,10 @@ export function OffertaWizard({
           }
           onElabora={elabora}
         />
-        </Form>
+        </Form>,
       ) : null}
 
-      {passo === "verifica" ? (
+      {passo === "verifica" ? conAnteprimaV2(
         <DocumentReviewForm
           domain={domain}
           uiV2Enabled={uiV2Enabled}
@@ -775,7 +799,7 @@ export function OffertaWizard({
             toast({ description: "Offerta salvata." });
             onSaved?.();
           }}
-        />
+        />,
       ) : null}
 
       {uiV2Enabled ? (

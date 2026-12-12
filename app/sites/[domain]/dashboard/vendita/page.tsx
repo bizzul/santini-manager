@@ -14,6 +14,8 @@ import AlertOfferte from "@/components/dashboard/vendita/AlertOfferte";
 import { PageLayout, PageHeader, PageContent } from "@/components/page-layout";
 import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { DashboardPageV2, DashboardGridV2 } from "@/components/dashboard/v2/dashboard-page-v2";
+import { StatTilesV2 } from "@/components/dashboard/v2/stat-tiles-v2";
+import { venditaTilesV2 } from "@/lib/ui-v2/dashboard-tiles";
 
 export async function generateMetadata({
   params,
@@ -75,14 +77,10 @@ export default async function VenditaDashboardPage({
     return (
       <DashboardPageV2
         tabs={<DashboardTabs />}
-        title={verticalProfile.pageCopy.salesTitle}
-        subtitle={verticalProfile.pageCopy.salesSubtitle}
+        title={`Dashboard · ${verticalProfile.dashboardTabs.vendita}`}
+        subtitle="Stato delle offerte, andamento e ricontatti da fare."
       >
-        <OfferStatusCards
-          data={dashboardData.offerStatus}
-          kanbanIdentifier={dashboardData.offerKanbanIdentifier}
-          domain={domain}
-        />
+        <StatTilesV2 tiles={venditaTilesV2(dashboardData, domain)} />
         <DashboardGridV2>
           <CategorieOfferteChart data={dashboardData.categoriesData} />
           <PipelineTrendChart data={dashboardData.pipelineTrend} />

@@ -3,7 +3,12 @@ import {
   requireServerSiteContext,
   fetchDashboardData,
   fetchSiteVerticalProfile,
+  fetchProduzioneDashboardData,
+  fetchVenditaDashboardData,
 } from "@/lib/server-data";
+import { StatTilesV2 } from "@/components/dashboard/v2/stat-tiles-v2";
+import { FlussoV2 } from "@/components/dashboard/v2/flusso-v2";
+import { flussoOverviewV2, overviewTilesV2 } from "@/lib/ui-v2/dashboard-tiles";
 import { fetchMapData } from "@/lib/momentum-data";
 import { getUserContext } from "@/lib/auth-utils";
 import { canAccessModule, isAdminOrSuperadmin } from "@/lib/permissions";
@@ -100,14 +105,24 @@ export default async function SiteDashboardPage({
 
   // UI v2: stesso contenuto, impianto del mockup 12; sotto, la pagina di oggi.
   if (await getUiV2EnabledForSite(siteContext.siteId)) {
+    // Tessere «Da sistemare»: numeri già calcolati per Vendita e Produzione
+    // (stesse funzioni, in cache); se non arrivano la tessera non compare.
+    const [venditaData, produzioneData] = await Promise.all([
+      fetchVenditaDashboardData(siteContext.siteId).catch(() => null),
+      fetchProduzioneDashboardData(siteContext.siteId).catch(() => null),
+    ]);
     return (
       <>
         <DashboardPageV2
           tabs={<DashboardTabs initialVerticalProfile={verticalProfile} />}
-          title={verticalProfile.pageCopy.dashboardOverviewTitle}
-          subtitle={verticalProfile.pageCopy.dashboardOverviewSubtitle}
+          title={`Dashboard · ${verticalProfile.dashboardTabs.overview}`}
+          subtitle="Cosa richiede attenzione oggi e a che punto sono offerte, lavori e fatture."
         >
-          <KPICards data={dashboardData} domain={domain} />
+          <StatTilesV2
+            title="Da sistemare"
+            tiles={overviewTilesV2(dashboardData, domain, produzioneData, venditaData)}
+          />
+          <FlussoV2 colonne={flussoOverviewV2(dashboardData, domain, verticalProfile.dashboardTabs.avor)} />
           <ActiveProjectsMapCard
             mapHeightPx={640}
             domain={domain}

@@ -9,6 +9,7 @@ import { mapAiProviderError } from "@/lib/ai/map-ai-errors";
 import { isFattureQrEnabledForSite } from "@/lib/fatture-qr/settings.server";
 import type { AnyDocumentTypeId } from "@/lib/documenti/document-types";
 import { renderDocumentPdf } from "@/lib/documenti/render-document-pdf.server";
+import { getUiV2EnabledForSite } from "@/lib/ui-version-settings.server";
 import { FatturaV2Error } from "@/lib/documenti/layout-v2/fatture";
 
 export async function GET(
@@ -164,6 +165,7 @@ export async function GET(
         righe: righe ?? [],
         template,
         isQrEnabled: () => isFattureQrEnabledForSite(serviceClient, siteId),
+        uiV2: await getUiV2EnabledForSite(siteId),
       });
     } catch (error) {
       if (error instanceof FatturaV2Error) {

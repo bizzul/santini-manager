@@ -13,7 +13,7 @@ import { MobileMediaCapture } from "@/components/media/mobile-media-capture";
 import { DOCUMENT_ATTACHMENT_MAX_SIZE_BYTES } from "@/lib/documenti/attachment-validation";
 import { GenerateErrorsAlert } from "@/components/documenti/generate-errors-alert";
 import { CondizioniStep } from "./condizioni-step";
-import { OW } from "./wizard-ui";
+import { useOW, useWizardV2 } from "./wizard-ui";
 
 /**
  * Passo 3: contesto e condizioni.
@@ -55,6 +55,8 @@ export function ContestoStep({
   onIndietro,
   onElabora,
 }: ContestoStepProps) {
+  const OW = useOW();
+  const v2 = useWizardV2();
   const nPosizioni = (form.watch("righe") ?? []).length;
 
   return (
@@ -99,6 +101,7 @@ export function ContestoStep({
           multiple
           busy={isUploading}
           confirmLabel="Aggiungi allegato"
+          equalButtons={v2}
           onConfirm={async (files) => {
             for (const file of files) {
               await uploadAttachment(file);

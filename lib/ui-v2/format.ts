@@ -56,6 +56,24 @@ export function formatDateCH(value: DateInput): string | null {
   return `${d}.${m}.${y}`;
 }
 
+/**
+ * Data scritta a mano in `gg.mm.aaaa` (anche `g.m.aa`, `gg/mm/aaaa`,
+ * `ggmmaaaa`) -> `aaaa-mm-gg`. Null se non è una data vera.
+ */
+export function parseDateCH(text: string): string | null {
+  const t = text.trim();
+  let m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/.exec(t);
+  if (!m) m = /^(\d{2})(\d{2})(\d{4})$/.exec(t);
+  if (!m) return null;
+  const d = Number(m[1]);
+  const mo = Number(m[2]);
+  let y = Number(m[3]);
+  if (m[3].length === 2) y += 2000;
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
+  return `${String(y).padStart(4, "0")}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
 /** Come `formatDateCH`, ma con il testo in chiaro quando la data manca. */
 export function formatDateOr(value: DateInput, fallback = "Non definita"): string {
   return formatDateCH(value) ?? fallback;

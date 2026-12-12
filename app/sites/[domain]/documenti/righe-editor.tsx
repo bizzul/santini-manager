@@ -32,7 +32,7 @@ import {
   RigaCalcolo,
   riepilogaCalcoli,
 } from "@/components/documenti/riga-calcolo";
-import { OW } from "./wizard-ui";
+import { useOW } from "./wizard-ui";
 
 const UNITA_OPTIONS = UnitaEnum.options;
 
@@ -52,6 +52,7 @@ interface RigheEditorProps {
 }
 
 export function RigheEditor({ form, domain, showDiscount }: RigheEditorProps) {
+  const OW = useOW();
   const { toast } = useToast();
   const [templateOpen, setTemplateOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);

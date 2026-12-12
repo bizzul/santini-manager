@@ -18,6 +18,7 @@ import {
 } from "@/lib/documenti/piano-pagamento";
 import { GenPanelV2 } from "./generatore-layout-v2";
 import { NumberCell } from "./passo-posizioni-v2";
+import { DateInputV2 } from "@/components/table/v2/date-input";
 
 const SELECT =
   "h-9 w-full rounded-[var(--radius-control)] border border-[hsl(var(--control-border))] bg-[color:var(--v2-control-bg)] px-1";
@@ -48,13 +49,14 @@ function MomentoSelect({
         ))}
       </select>
       {value === "data" ? (
-        <Input
-          type="date"
-          aria-label={`${label}: data`}
-          className="h-9 w-40"
-          value={data ?? ""}
-          onChange={(e) => onChange("data", e.target.value || null)}
-        />
+        <div className="w-40">
+          <DateInputV2
+            aria-label={`${label}: data`}
+            className="h-9"
+            value={data ?? ""}
+            onValueChange={(v) => onChange("data", v || null)}
+          />
+        </div>
       ) : null}
     </div>
   );

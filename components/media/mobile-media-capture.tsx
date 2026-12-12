@@ -34,6 +34,8 @@ export type MobileMediaCaptureProps = {
   onConfirm: (files: File[]) => Promise<void> | void;
   onCancel?: () => void;
   className?: string;
+  /** UI v2: i tre bottoni uguali, a contorno (nessuno pieno o preselezionato). */
+  equalButtons?: boolean;
 };
 
 function nextRotation(current: PendingItem["rotation"]): PendingItem["rotation"] {
@@ -56,6 +58,7 @@ export function MobileMediaCapture({
   onConfirm,
   onCancel,
   className,
+  equalButtons = false,
 }: MobileMediaCaptureProps) {
   const cameraInputId = useId();
   const galleryInputId = useId();
@@ -213,7 +216,7 @@ export function MobileMediaCapture({
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <Button
           type="button"
-          variant="default"
+          variant={equalButtons ? "outline" : "default"}
           className="h-12 min-h-11 w-full"
           disabled={blocked}
           onClick={() => cameraRef.current?.click()}
