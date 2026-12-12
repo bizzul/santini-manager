@@ -82,21 +82,21 @@ function isoWeek(date: Date): number {
 }
 
 /**
- * Bordo sinistro della card v2: colore della categoria del prodotto
- * (grigio se manca). Null = regola di oggi (Fatturazione con il suo
- * semaforo, Kanban di produzione che oggi colorano il bordo per il ritardo:
- * da confermare prima di cambiarli).
+ * Bordo sinistro della card v2: sempre il colore della categoria del
+ * prodotto, su tutte le board, anche con «colori categoria» spento
+ * (grigio neutro se manca). Bozza, ritardo e «oggi» non colorano il bordo:
+ * restano nel badge della testata. Null = Fatture OUT, dove restano la card
+ * piena e il semaforo readiness.
  */
 export function cardBorderV2(input: {
   invoicing: boolean;
-  showCategoryColors: boolean;
-  isOfferKanban: boolean;
   categoryColor?: string | null;
 }): string | null {
   if (input.invoicing) return null;
-  if (!input.showCategoryColors && !input.isOfferKanban) return null;
-  return input.categoryColor || "#64748b";
+  return input.categoryColor || CARD_BORDER_NEUTRAL_V2;
 }
+
+export const CARD_BORDER_NEUTRAL_V2 = "#64748b";
 
 const DAY_MS = 86400000;
 const startOfDay = (v: Date | string) => {

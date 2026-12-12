@@ -866,7 +866,7 @@ function Card({
           border-l-4
           shadow-sm ring-1 ring-transparent hover:shadow-md ${invoicingTone ? "hover:brightness-110" : "hover:ring-slate-600/70"} transition-all duration-200
           ${data.isPreview ? "opacity-75 cursor-not-allowed" : ""}
-          ${isDraft ? "border border-dashed border-amber-400" : ""}
+          ${isDraft && !uiV2 ? "border border-dashed border-amber-400" : ""}
         `}
         title={
           invoicingTone === "pronto"
@@ -888,8 +888,6 @@ function Card({
             (uiV2
               ? cardBorderV2({
                   invoicing: Boolean(invoicingTone),
-                  showCategoryColors: Boolean(showCategoryColors),
-                  isOfferKanban: Boolean(data.kanban?.is_offer_kanban),
                   categoryColor: productCategory?.color ?? null,
                 })
               : null) ?? getBorderColor(),
