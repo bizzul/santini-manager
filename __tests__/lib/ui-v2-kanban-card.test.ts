@@ -73,12 +73,13 @@ describe("kanban card v2", () => {
     expect(cardDateV2("non una data")).toBeNull();
   });
 
-  it("bordo: categoria del prodotto; Fatturazione e produzione senza categorie restano come oggi", () => {
-    expect(cardBorderV2({ invoicing: false, showCategoryColors: true, isOfferKanban: false, categoryColor: "#deec18" })).toBe("#deec18");
-    expect(cardBorderV2({ invoicing: false, showCategoryColors: false, isOfferKanban: true, categoryColor: "#22c55e" })).toBe("#22c55e");
-    expect(cardBorderV2({ invoicing: false, showCategoryColors: false, isOfferKanban: true })).toBe("#64748b");
-    expect(cardBorderV2({ invoicing: true, showCategoryColors: true, isOfferKanban: false, categoryColor: "#deec18" })).toBeNull();
-    expect(cardBorderV2({ invoicing: false, showCategoryColors: false, isOfferKanban: false, categoryColor: "#deec18" })).toBeNull();
+  it("bordo: sempre la categoria del prodotto, grigio se manca; Fatture OUT resta com'è", () => {
+    expect(cardBorderV2({ invoicing: false, categoryColor: "#deec18" })).toBe("#deec18");
+    expect(cardBorderV2({ invoicing: false, categoryColor: "#22c55e" })).toBe("#22c55e");
+    expect(cardBorderV2({ invoicing: false })).toBe("#64748b");
+    expect(cardBorderV2({ invoicing: false, categoryColor: null })).toBe("#64748b");
+    expect(cardBorderV2({ invoicing: false, categoryColor: "" })).toBe("#64748b");
+    expect(cardBorderV2({ invoicing: true, categoryColor: "#deec18" })).toBeNull();
   });
 
   it("Trattativa: ricontatto con badge scaduto, oggi o futuro", () => {

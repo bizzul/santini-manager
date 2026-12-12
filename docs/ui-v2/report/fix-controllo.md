@@ -19,17 +19,15 @@ Il database non viene scritto: nessuna migration e nessuno script. L'unica scrit
 |---|---|---|
 | A1–A6 | `fd38711` | Testata su una riga: codice a sinistra; a destra data gg.mm (settimana nel tooltip) e badge.<br>Ritardo in badge corto «14 g», con tooltip e aria-label «In ritardo di 14 giorni»; «oggi» in ambra; in tempo nessun badge.<br>Riga luogo · pezzi · valore: il valore resta a destra, non va a capo, il luogo si tronca con «…».<br>Niente righe vuote se mancano dati.<br>Collaboratori: pastiglie da 24 px.<br>Barra: traccia #2B303A da 6 px, riempimento #3AC586. |
 | A7 | `66747be` | Colonna Trattativa con la stessa card v2, sfondo neutro, ricontatto nel piede: «Ricontatto 20.11» con «21 g» rosso se passato, «tra 7 g» neutro. Spariti lo sfondo marrone e «Da 305 giorni». |
-| A8 | `fbbe423` | Bordo sinistro = colore della categoria del prodotto sulla board Offerte e su quelle con «colori categoria» attivi. Il semaforo Fatturazione resta a parte. **Da confermare, vedi sotto.** |
+| A8 | `fbbe423`, `836bf3f` | Bordo sinistro = colore della categoria del prodotto su tutte le board, anche con «colori categoria» spento; grigio neutro se la categoria manca. Fatture OUT resta con card piena e semaforo readiness. |
 | A9–A10 | `5f8ae02` | «+» di colonna a contorno da 36 px.<br>Categorie come pastiglie cliccabili (pallino + nome, aria-pressed), «Tutte» per prima.<br>«Ordina: predefinito» su una riga. |
 
-**A8, da confermare.** Sulle board di produzione senza «colori categoria» (`show_category_colors` spento), oggi il bordo non segna la categoria ma:
-- bozza: arancione;
-- `display_mode` verde o rosso;
-- in ritardo: rosso;
-- a rischio: giallo;
-- altrimenti: grigio.
-
-Come chiesto non l'ho cambiato. Se confermi, basta togliere una condizione in `cardBorderV2` (`lib/ui-v2/kanban-card.ts`).
+**A8, confermato (`836bf3f`).** In un primo momento (`fbbe423`) il bordo segnava la categoria solo su Offerte e sulle board con `show_category_colors` acceso. Sulle altre board di produzione restavano i colori di stato: bozza arancione, `display_mode` verde o rosso, ritardo rosso, a rischio giallo. Dopo la conferma:
+- `cardBorderV2` (`lib/ui-v2/kanban-card.ts`) non guarda più `show_category_colors` e non usa più i colori di stato: categoria del prodotto, altrimenti grigio neutro `#64748b`;
+- bozza, ritardo e «oggi» restano solo nel badge della testata; in v2 sparisce anche il contorno tratteggiato arancione delle bozze;
+- Fatture OUT: invariata, card piena e semaforo readiness;
+- UI v2 spento: bordo come oggi;
+- test di `cardBorderV2` aggiornati in `__tests__/lib/ui-v2-kanban-card.test.ts`.
 
 **Nota A2.** I badge «tra N giorni» delle card a rischio non ci sono più: il punto chiede nessun badge per le card in tempo.
 
